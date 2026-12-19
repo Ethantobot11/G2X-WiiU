@@ -180,7 +180,9 @@ Makefile.wut  classic wut makefile (static link workflow)
 
 ## Credits
 
-- citro / Haxe3DS by Ethantobot - the API G2X mirrors
+- First the OG Haxe 3DS port by NAEL2XD : https://github.com/Haxe3DS/Haxe3DS
+- OG Citro3DS by NAEL2XD : https://github.com/Haxe3DS/CitroEngine
+- Modified citro / Haxe3DS by Ethantobot - the API G2X mirrors
 - SDL2 Wii U port and wut by the devkitPro team
 - 8x8 font from SDL2_gfx by A. Schiffler (zlib license, see `Font8x8.hx`)
 
