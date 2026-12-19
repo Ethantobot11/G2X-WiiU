@@ -1,0 +1,115 @@
+# -----------------------------------------------------------------------------
+# Makefile.wut - classic devkitPro/wut makefile for G2X-WiiU projects
+#
+# This is the "static link" workflow: hxcpp compiles the Haxe code into
+# export/ and a static library, then this makefile links it with wut into
+# a .rpx and packs the .wuhb.
+#
+# Based on the Deltarune-SDL Wii U makefile.
+# -----------------------------------------------------------------------------
+.SUFFIXES:
+
+ifeq ($(strip $(DEVKITPRO)),)
+$(error "Please set DEVKITPRO in your environment. export DEVKITPRO=<path to>devkitPro")
+endif
+
+TOPDIR ?= $(CURDIR)
+include $(DEVKITPRO)/wut/share/wut_rules
+
+# -----------------------------------------------------------------------------
+TARGET      := output
+BUILD       := build
+SOURCES     := source export/src
+INCLUDES    := source export/include
+CONTENT     := romfs
+ROMFS       := romfs
+ICON        := icon.png
+
+APP_NAME      := G2X App
+APP_SHORTNAME := G2X
+APP_AUTHOR    := Ethantobot
+
+CFLAGS   := -g -Wall -O2 -ffunction-sections $(MACHDEP)
+CFLAGS   += $(INCLUDE) -D__WIIU__ -D__WUT__ -I$(DEVKITPRO)/wut/include
+CXXFLAGS := $(CFLAGS) -std=gnu++17 -Wno-unused-function -Wno-unused-variable
+
+ASFLAGS  := -g $(ARCH)
+LDFLAGS  := -g $(ARCH) $(RPXSPECS) -Wl,-Map,$(notdir $*.map)
+
+LIBS     := -lSDL2_image -lwebp -lpng -ljpeg -lz -lSDL2 -lHAXEWIIU -lhxcpp -lromfs-wiiu -lwut -lm
+LIBDIRS  := $(PORTLIBS) $(WUT_ROOT)
+
+# -----------------------------------------------------------------------------
+ifneq ($(BUILD),$(notdir $(CURDIR)))
+
+export OUTPUT   := $(CURDIR)/$(TARGET)
+export TOPDIR   := $(CURDIR)
+export VPATH    := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
+export DEPSDIR  := $(CURDIR)/$(BUILD)
+
+CFILES   := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
+CPPFILES := $(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
+
+ifeq ($(strip $(CPPFILES)),)
+	export LD := $(CC)
+else
+	export LD := $(CXX)
+endif
+
+export OFILES_SRC := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o)
+export OFILES     := $(OFILES_SRC)
+export INCLUDE    := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) \
+                     $(foreach dir,$(LIBDIRS),-I$(dir)/include) \
+                     -I$(CURDIR)/$(BUILD)
+export LIBPATHS   := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+
+ifneq (,$(strip $(CONTENT)))
+	export APP_CONTENT := $(TOPDIR)/$(CONTENT)
+endif
+
+ifneq (,$(strip $(ICON)))
+	export APP_ICON := $(TOPDIR)/$(ICON)
+else ifneq (,$(wildcard $(TOPDIR)/icon.png))
+	export APP_ICON := $(TOPDIR)/icon.png
+endif
+
+.PHONY: $(BUILD) clean all wuhb rpx
+
+all: $(BUILD) $(TARGET).rpx $(TARGET).wuhb
+
+$(BUILD):
+	@[ -d $@ ] || mkdir -p $@
+	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile.wut
+
+clean:
+	@echo clean ...
+	@rm -fr $(BUILD) $(TARGET).wuhb $(TARGET).rpx $(TARGET).elf
+
+wuhb: $(TARGET).wuhb
+rpx: $(TARGET).rpx
+
+# -----------------------------------------------------------------------------
+else
+# -----------------------------------------------------------------------------
+
+DEPENDS := $(OFILES:.o=.d)
+
+ifneq (,$(wildcard $(PORTLIBS_PATH)/wiiu/share/romfs-wiiu.mk))
+include $(PORTLIBS_PATH)/wiiu/share/romfs-wiiu.mk
+CFLAGS   += $(ROMFS_CFLAGS)
+CXXFLAGS += $(ROMFS_CFLAGS)
+LIBS     += $(ROMFS_LIBS)
+OFILES   += $(ROMFS_TARGET)
+endif
+
+all: $(OUTPUT).rpx $(OUTPUT).wuhb
+
+$(OUTPUT).rpx: $(OUTPUT).elf
+$(OUTPUT).wuhb: $(OUTPUT).rpx
+$(OUTPUT).elf: $(OFILES)
+
+-include $(DEPENDS)
+
+# -----------------------------------------------------------------------------
+endif
+# -----------------------------------------------------------------------------

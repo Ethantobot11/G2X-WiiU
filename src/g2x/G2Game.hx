@@ -1,0 +1,88 @@
+package g2x;
+
+import wiiu.Input;
+import wiiu.ProcUI;
+import wiiu.Time;
+import g2x.state.G2State;
+
+/**
+   Runs the game: sets up G2, ProcUI and native input, then loops until the
+   HOME menu asks the app to exit.
+**/
+class G2Game {
+	public static var shouldQuit:Bool = false;
+
+	/** Boots the framework and runs the given state until the app exits. */
+	public static function start(initial:G2State):Void {
+		if (initial == null) return;
+		if (!G2.init()) return;
+
+		ProcUI.init();
+		Input.init();
+
+		(G2.state = initial).create();
+
+		var last = Time.millis();
+		var fpsTime = 0.0;
+		var fpsFrames = 0;
+
+		while (true) {
+			final status = ProcUI.processMessages(true);
+
+			if (status == ProcUI.STATUS_EXITING) break;
+
+			if (status == ProcUI.STATUS_RELEASE_FOREGROUND) {
+				ProcUI.drawDoneRelease();
+				continue;
+			}
+
+			if (status != ProcUI.STATUS_IN_FOREGROUND) {
+				Time.sleep(0.05);
+				continue;
+			}
+
+			final now = Time.millis();
+			var delta = Std.int(now - last);
+			last = now;
+			if (delta < 1) delta = 1;
+			if (delta > 100) delta = 100;
+
+			G2.deltaTime = delta;
+			G2.elapsedTime += delta / 1000.0;
+
+			Input.update();
+			G2Input.update();
+			G2Timer.update();
+			G2Tween.update();
+
+			if (G2.state != null) G2.state.update(delta);
+			if (G2.substate != null) G2.substate.update(delta);
+
+			G2.beginFrame();
+			if (G2.state != null) G2.state.draw();
+			if (G2.substate != null) G2.substate.draw();
+			if (G2.globalOverlay != null && !G2.globalOverlay.isDestroyed) G2.globalOverlay.update();
+			if (G2.globalOverlay2 != null && !G2.globalOverlay2.isDestroyed) G2.globalOverlay2.update();
+			G2.endFrame();
+
+			fpsFrames++;
+			fpsTime += delta;
+			if (fpsTime >= 500) {
+				G2.measuredFps = fpsFrames * 1000.0 / fpsTime;
+				fpsFrames = 0;
+				fpsTime = 0;
+			}
+
+			if (shouldQuit) break;
+
+			final target = G2.targetFps > 0 ? 1000.0 / G2.targetFps : 0;
+			final spent = Time.millis() - now;
+			if (target > 0 && spent < target)
+				Time.sleep((target - spent) / 1000.0);
+		}
+
+		Input.shutdown();
+		ProcUI.shutdown();
+		G2.shutdown();
+	}
+}

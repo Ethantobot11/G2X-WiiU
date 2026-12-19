@@ -1,0 +1,22 @@
+# build output
+build/
+example/build/
+*.rpx
+*.wuhb
+*.elf
+*.wps
+*.o
+*.d
+*.gch
+
+# haxelib
+.haxelib/
+example/.haxelib/
+haxelib_dev/
+hxcpp.n
+
+# editors
+.vscode/
+.idea/
+*.swp
+.DS_Store

@@ -1,0 +1,12 @@
+{
+  "name": "g2x",
+  "url": "https://github.com/Ethantobot11/G2X-WiiU",
+  "license": "MIT",
+  "tags": ["wiiu", "game", "cpp", "g2x", "citro"],
+  "description": "A citro-style 2D game framework for Haxe on the Nintendo Wii U.",
+  "version": "0.1.0",
+  "classPath": "src",
+  "releasenote": "First Wii U release: native ProcUI/input, SDL2 GX2 renderer, RPX/WUHB output.",
+  "contributors": ["Ethantobot11"],
+  "dependencies": {}
+}

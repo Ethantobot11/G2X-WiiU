@@ -1,0 +1,365 @@
+package g2x;
+
+import cpp.Pointer;
+import cpp.RawPointer;
+import cpp.UInt8;
+import sdl.SDL;
+import sdl.SDL_image;
+import sdl.SDLUtil;
+import sdl.SDL_Renderer;
+import sdl.SDL_Texture;
+import sdl.SDL_Window;
+import g2x.font.Font8x8;
+import g2x.math.G2Math;
+import g2x.object.G2Object;
+import g2x.state.G2State;
+import g2x.state.G2SubState;
+
+/**
+   G2 is the core of G2X - the equivalent of `citro.CitroG` on the Wii U.
+
+   It owns the SDL window/renderer (the Wii U video backend is GX2 based),
+   the 8x8 built-in font texture and the global game state.
+**/
+@:headerInclude("sdl/SDLUtil.h")
+class G2 {
+	public static inline var TV_WIDTH:Int = 1280;
+	public static inline var TV_HEIGHT:Int = 720;
+	public static inline var DRC_WIDTH:Int = 854;
+	public static inline var DRC_HEIGHT:Int = 480;
+
+	/** Logical screen size (TV). */
+	public static var width(default, null):Int = TV_WIDTH;
+	public static var height(default, null):Int = TV_HEIGHT;
+
+	@:noCompletion public static var renderer(default, null):Pointer<SDL_Renderer>;
+	static var window:Pointer<SDL_Window>;
+	static var whiteTexture:Pointer<SDL_Texture>;
+	static var fontTexture:Pointer<SDL_Texture>;
+	static var initialized:Bool = false;
+
+	/** Color used to clear the screen each frame. */
+	public static var clearColor:G2Color = 0xFF101018;
+
+	/** Requested frames per second (0 = unlimited). */
+	public static var targetFps:Int = 60;
+
+	/** Time since the last frame, in milliseconds. */
+	public static var deltaTime:Int = 16;
+
+	/** Total elapsed time in seconds. */
+	public static var elapsedTime:Float = 0;
+
+	/** Frames rendered since startup. */
+	public static var frameCount:Int = 0;
+
+	/** Smoothed FPS measurement. */
+	public static var measuredFps:Float = 0;
+
+	// ---- Camera ----
+	public static var cameraX:Float = 0;
+	public static var cameraY:Float = 0;
+	public static var cameraZoom:Float = 1;
+
+	// ---- Global state, mirrors citro.CitroG ----
+	public static var state:G2State;
+	public static var substate:G2SubState;
+	public static var globalOverlay:G2Object;
+	public static var globalOverlay2:G2Object;
+	public static var random:G2Random = new G2Random();
+	public static var caches:G2Cache = new G2Cache();
+	public static var save:G2Save = new G2Save();
+
+	// =====================================================================
+	//  Setup
+	// =====================================================================
+
+	/** Starts SDL, creates the window and renderer, and the font texture. */
+	public static function init(?title:String = "G2X", ?w:Int, ?h:Int):Bool {
+		if (initialized) return true;
+
+		width = w == null ? TV_WIDTH : w;
+		height = h == null ? TV_HEIGHT : h;
+
+		if (SDL.init(SDL.INIT_VIDEO | SDL.INIT_TIMER | SDL.INIT_EVENTS) != 0) {
+			trace("G2: SDL_Init failed: " + lastError());
+			return false;
+		}
+
+		window = SDL.createWindow(title, SDL.WINDOWPOS_CENTERED, SDL.WINDOWPOS_CENTERED, width, height, SDL.WINDOW_SHOWN);
+		if (window == null) {
+			trace("G2: could not create window: " + lastError());
+			return false;
+		}
+
+		renderer = SDL.createRenderer(window, -1, SDL.RENDERER_ACCELERATED | SDL.RENDERER_PRESENTVSYNC);
+		if (renderer == null)
+			renderer = SDL.createRenderer(window, -1, 0);
+		if (renderer == null) {
+			trace("G2: could not create renderer: " + lastError());
+			return false;
+		}
+
+		SDL.renderSetLogicalSize(renderer, width, height);
+		SDL.setRenderDrawBlendMode(renderer, SDL.BLENDMODE_BLEND);
+		SDL.showCursor(0);
+
+		#if sdl_image
+		SDL_image.init(SDL_image.INIT_PNG | SDL_image.INIT_JPG);
+		#end
+
+		#if romfs
+		wiiu.Storage.romfsInit();
+		#end
+
+		createWhiteTexture();
+		createFontTexture();
+
+		initialized = true;
+		return true;
+	}
+
+	static function lastError():String
+		return untyped __cpp__('::String(SDL_GetError())');
+
+	static function createWhiteTexture():Void {
+		final pixels = haxe.io.Bytes.alloc(4);
+		pixels.set(0, 0xFF);
+		pixels.set(1, 0xFF);
+		pixels.set(2, 0xFF);
+		pixels.set(3, 0xFF);
+		whiteTexture = SDL.createTexture(renderer, SDL.PIXELFORMAT_ARGB8888, SDL.TEXTUREACCESS_STATIC, 1, 1);
+		if (whiteTexture != null) {
+			SDLUtil.updateTexture(whiteTexture, pixels.getData(), 4);
+			SDL.setTextureBlendMode(whiteTexture, SDL.BLENDMODE_BLEND);
+		}
+	}
+
+	static function createFontTexture():Void {
+		final size = 128;
+		final data = Font8x8.DATA;
+		final pixels = haxe.io.Bytes.alloc(size * size * 4);
+		for (c in 0...256) {
+			final cx = (c % 16) * 8;
+			final cy = Std.int(c / 16) * 8;
+			for (row in 0...8) {
+				final bits = data.get(c * 8 + row);
+				for (col in 0...8) {
+					final on = ((bits >> (7 - col)) & 1) != 0;
+					final p = ((cy + row) * size + (cx + col)) * 4;
+					pixels.set(p, on ? 0xFF : 0);
+					pixels.set(p + 1, on ? 0xFF : 0);
+					pixels.set(p + 2, on ? 0xFF : 0);
+					pixels.set(p + 3, on ? 0xFF : 0);
+				}
+			}
+		}
+		fontTexture = SDL.createTexture(renderer, SDL.PIXELFORMAT_ARGB8888, SDL.TEXTUREACCESS_STATIC, size, size);
+		if (fontTexture != null) {
+			SDLUtil.updateTexture(fontTexture, pixels.getData(), size * 4);
+			SDL.setTextureBlendMode(fontTexture, SDL.BLENDMODE_BLEND);
+		}
+	}
+
+	public static function shutdown():Void {
+		if (!initialized) return;
+		caches.clear();
+		if (fontTexture != null) { SDL.destroyTexture(fontTexture); fontTexture = null; }
+		if (whiteTexture != null) { SDL.destroyTexture(whiteTexture); whiteTexture = null; }
+		#if sdl_image
+		SDL_image.quit();
+		#end
+		#if romfs
+		wiiu.Storage.romfsExit();
+		#end
+		if (renderer != null) { SDL.destroyRenderer(renderer); renderer = null; }
+		if (window != null) { SDL.destroyWindow(window); window = null; }
+		SDL.quit();
+		initialized = false;
+	}
+
+	// =====================================================================
+	//  Frame
+	// =====================================================================
+
+	public static function beginFrame():Void {
+		SDL.setRenderDrawColor(renderer, clearColor.red, clearColor.green, clearColor.blue, clearColor.alpha);
+		SDL.renderClear(renderer);
+	}
+
+	public static function endFrame():Void {
+		SDL.renderPresent(renderer);
+		frameCount++;
+	}
+
+	// =====================================================================
+	//  Camera
+	// =====================================================================
+
+	public static inline function screenX(x:Float):Float return (x - cameraX) * cameraZoom;
+	public static inline function screenY(y:Float):Float return (y - cameraY) * cameraZoom;
+
+	public static function resetCamera():Void {
+		cameraX = 0;
+		cameraY = 0;
+		cameraZoom = 1;
+	}
+
+	// =====================================================================
+	//  Drawing
+	// =====================================================================
+
+	/** Loads an image (PNG/JPG with -D sdl_image, BMP otherwise) as a texture. */
+	public static function loadTexture(path:String):Pointer<SDL_Texture> {
+		var surface:Pointer<sdl.SDL_Surface> = null;
+		#if sdl_image
+		surface = SDL_image.load(path);
+		#else
+		surface = SDLUtil.loadBmp(path);
+		#end
+		if (surface == null) {
+			trace("G2: could not load image \"" + path + "\": " + lastError());
+			return null;
+		}
+		final texture = SDL.createTextureFromSurface(renderer, surface);
+		SDL.freeSurface(surface);
+		if (texture == null) {
+			trace("G2: could not create texture for \"" + path + "\": " + lastError());
+			return null;
+		}
+		SDL.setTextureBlendMode(texture, SDL.BLENDMODE_BLEND);
+		return texture;
+	}
+
+	public static inline function drawTexture(texture:Pointer<SDL_Texture>, x:Float, y:Float, w:Float, h:Float):Void {
+		if (texture == null) return;
+		SDLUtil.copy(renderer, texture, Std.int(screenX(x)), Std.int(screenY(y)), Std.int(w * cameraZoom), Std.int(h * cameraZoom));
+	}
+
+	public static inline function drawTexturePart(texture:Pointer<SDL_Texture>,
+		srcX:Int, srcY:Int, srcW:Int, srcH:Int,
+		x:Float, y:Float, w:Float, h:Float, angle:Float = 0, flip:Int = 0):Void {
+		if (texture == null) return;
+		SDLUtil.copyEx(renderer, texture,
+			srcX, srcY, srcW, srcH,
+			Std.int(screenX(x)), Std.int(screenY(y)), Std.int(w * cameraZoom), Std.int(h * cameraZoom),
+			angle, flip);
+	}
+
+	/** Draws a solid rectangle. */
+	public static function drawRect(x:Float, y:Float, w:Float, h:Float, color:G2Color, alpha:Float = 1, angle:Float = 0):Void {
+		if (whiteTexture == null || w == 0 || h == 0) return;
+		final a = Std.int(G2Math.clamp(alpha * (color.alpha / 255.0), 0, 1) * 255);
+		SDL.setTextureColorMod(whiteTexture, color.red, color.green, color.blue);
+		SDL.setTextureAlphaMod(whiteTexture, a);
+		SDLUtil.copyEx(renderer, whiteTexture, 0, 0, 1, 1,
+			Std.int(screenX(x)), Std.int(screenY(y)), Std.int(w * cameraZoom), Std.int(h * cameraZoom), angle, 0);
+	}
+
+	/** Draws a solid rectangle outline. */
+	public static function drawRectOutline(x:Float, y:Float, w:Float, h:Float, color:G2Color, alpha:Float = 1):Void {
+		SDL.setRenderDrawColor(renderer, color.red, color.green, color.blue,
+			Std.int(G2Math.clamp(alpha * (color.alpha / 255.0), 0, 1) * 255));
+		SDLUtil.drawRect(renderer, Std.int(screenX(x)), Std.int(screenY(y)), Std.int(w * cameraZoom), Std.int(h * cameraZoom));
+	}
+
+	public static function drawLine(x1:Float, y1:Float, x2:Float, y2:Float, color:G2Color, alpha:Float = 1):Void {
+		SDL.setRenderDrawColor(renderer, color.red, color.green, color.blue,
+			Std.int(G2Math.clamp(alpha * (color.alpha / 255.0), 0, 1) * 255));
+		SDLUtil.drawLine(renderer, Std.int(screenX(x1)), Std.int(screenY(y1)), Std.int(screenX(x2)), Std.int(screenY(y2)));
+	}
+
+	/** Draws text with the built-in 8x8 font. Returns the drawn width. */
+	public static function drawText(text:String, x:Float, y:Float, color:G2Color, alpha:Float = 1, scale:Float = 1):Float {
+		if (fontTexture == null || text == null || text.length == 0) return 0;
+		final a = Std.int(G2Math.clamp(alpha * (color.alpha / 255.0), 0, 1) * 255);
+		SDL.setTextureColorMod(fontTexture, color.red, color.green, color.blue);
+		SDL.setTextureAlphaMod(fontTexture, a);
+
+		var cx = x;
+		var cy = y;
+		var maxX = x;
+		for (i in 0...text.length) {
+			final c = text.charCodeAt(i);
+			if (c == 10) { // \n
+				cx = x;
+				cy += 8 * scale;
+				continue;
+			}
+			final gx = (c % 16) * 8;
+			final gy = Std.int(c / 16) * 8;
+			SDLUtil.copyEx(renderer, fontTexture, gx, gy, 8, 8,
+				Std.int(screenX(cx)), Std.int(screenY(cy)), Std.int(8 * scale * cameraZoom), Std.int(8 * scale * cameraZoom), 0, 0);
+			cx += 8 * scale;
+			if (cx > maxX) maxX = cx;
+		}
+		return maxX - x;
+	}
+
+	/** Width in pixels of a line of text with the built-in font. */
+	public static function textWidth(text:String, scale:Float = 1):Float {
+		if (text == null) return 0;
+		var longest = 0;
+		var current = 0;
+		for (i in 0...text.length) {
+			if (text.charCodeAt(i) == 10) {
+				if (current > longest) longest = current;
+				current = 0;
+			} else current++;
+		}
+		if (current > longest) longest = current;
+		return longest * 8 * scale;
+	}
+
+	// =====================================================================
+	//  State helpers (citro.CitroG equivalent)
+	// =====================================================================
+
+	public static function switchState(next:G2State):Void {
+		if (next == null) return;
+		G2Timer.reset();
+		G2Tween.clear();
+		if (state != null) state.destroy();
+		caches.clear();
+		(state = next).create();
+	}
+
+	public static function switchStateKeepCache(next:G2State):Void {
+		if (next == null) return;
+		G2Timer.reset();
+		G2Tween.clear();
+		if (state != null) state.destroy();
+		(state = next).create();
+	}
+
+	public static function exitGame():Void {
+		if (G2Game.shouldQuit) return;
+		G2Game.shouldQuit = true;
+		if (substate != null) substate.close();
+		if (state != null) state.destroy();
+		save.flush();
+		caches.clear();
+	}
+
+	public static function overlaps(a:G2Object, b:G2Object):Bool {
+		if (a == null || b == null || !a.visible || !b.visible) return false;
+		return a.x < b.x + (b.width * b.scale.x) &&
+		       a.x + (a.width * a.scale.x) > b.x &&
+		       a.y < b.y + (b.height * b.scale.y) &&
+		       a.y + (a.height * a.scale.y) > b.y;
+	}
+
+	public static function isTouching(obj:G2Object):Bool {
+		if (obj == null || !obj.visible || !G2Input.touched) return false;
+		return obj.x < G2Input.touchX &&
+		       obj.x + (obj.width * obj.scale.x) > G2Input.touchX &&
+		       obj.y < G2Input.touchY &&
+		       obj.y + (obj.height * obj.scale.y) > G2Input.touchY;
+	}
+
+	public static function scanObjectsTouched(?objects:Array<G2Object>):Array<G2Object> {
+		if (objects == null)
+			objects = substate == null ? (state == null ? [] : state.members) : substate.members;
+		return objects.filter(o -> isTouching(o));
+	}
+}
