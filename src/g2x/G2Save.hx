@@ -1,89 +1,63 @@
 package g2x;
 
-import haxe.ds.StringMap;
 import haxe.Json;
 import sys.FileSystem;
 import sys.io.File;
 
-/**
-   Small persistent key/value save file (JSON on the SD card).
-**/
+enum G2SaveStatus {
+	SUCCESSFUL;
+	FS_ERROR;
+	USES_3DSX;
+}
+
 class G2Save {
-	public var path:String;
-	var data:StringMap<String>;
-	var dirty:Bool = false;
+	public var status(default, null):G2SaveStatus;
+	public var data:Dynamic = {};
+	private var savePath:String = "fs:/vol/external01/DELTASHIT/save.json";
 
-	public function new(?file:String = "fs:/vol/external01/G2X/save.json") {
-		path = file;
-		data = new StringMap();
-		load();
-	}
-
-	public function load():Void {
-		if (!FileSystem.exists(path)) return;
+	public function new(files:Int = 16, dirs:Int = 1) {
 		try {
-			final parsed:Dynamic = Json.parse(File.getContent(path));
-			if (parsed != null && Reflect.isObject(parsed)) {
-				for (field in Reflect.fields(parsed))
-					data.set(field, Std.string(Reflect.field(parsed, field)));
+			final dir = haxe.io.Path.directory(savePath);
+			if (dir != null && dir != "" && !FileSystem.exists(dir))
+				FileSystem.createDirectory(dir);
+
+			if (FileSystem.exists(savePath)) {
+				var content = File.getContent(savePath);
+				if (content != null && content.length > 0) {
+					data = Json.parse(content);
+				}
 			}
+			status = SUCCESSFUL;
 		} catch (e:Dynamic) {
-			trace("G2Save: could not read " + path + ": " + e);
+			trace("Error: Failed to read Save Data: " + e);
+			status = FS_ERROR;
 		}
 	}
 
 	public function flush():Bool {
-		if (!dirty) return true;
+		if (status != SUCCESSFUL) return false;
+
 		try {
-			final dir = haxe.io.Path.directory(path);
-			if (dir != null && dir != "" && !FileSystem.exists(dir))
-				FileSystem.createDirectory(dir);
-			final obj:Dynamic = {};
-			for (key in data.keys())
-				Reflect.setField(obj, key, data.get(key));
-			File.saveContent(path, Json.stringify(obj, null, "\t"));
-			dirty = false;
+			File.saveContent(savePath, Json.stringify(data));
 			return true;
 		} catch (e:Dynamic) {
-			trace("G2Save: could not write " + path + ": " + e);
+			trace("Failed to flush save: " + e);
 			return false;
 		}
 	}
 
-	public function exists(key:String):Bool return data.exists(key);
+	public function delete(alsoResetData:Bool = true):Bool {
+		if (status != SUCCESSFUL) return false;
 
-	public function get(key:String, ?defaultValue:String = ""):String {
-		final value = data.get(key);
-		return value == null ? defaultValue : value;
-	}
+		if (alsoResetData) data = {};
 
-	public function getInt(key:String, ?defaultValue:Int = 0):Int {
-		final value = data.get(key);
-		return value == null ? defaultValue : Std.parseInt(value);
-	}
-
-	public function getFloat(key:String, ?defaultValue:Float = 0):Float {
-		final value = data.get(key);
-		return value == null ? defaultValue : Std.parseFloat(value);
-	}
-
-	public function getBool(key:String, ?defaultValue:Bool = false):Bool {
-		final value = data.get(key);
-		return value == null ? defaultValue : value == "true";
-	}
-
-	public function set(key:String, value:Dynamic):Void {
-		data.set(key, Std.string(value));
-		dirty = true;
-	}
-
-	public function remove(key:String):Void {
-		data.remove(key);
-		dirty = true;
-	}
-
-	public function clear():Void {
-		data = new StringMap();
-		dirty = true;
+		try {
+			if (FileSystem.exists(savePath)) {
+				FileSystem.deleteFile(savePath);
+			}
+			return true;
+		} catch (e:Dynamic) {
+			return false;
+		}
 	}
 }

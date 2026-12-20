@@ -1,58 +1,75 @@
 package g2x;
 
-class G2TimerEntry {
-	public var duration:Float;
-	public var elapsed:Float = 0;
-	public var repeat:Bool;
-	public var callback:Void->Void;
-	public var onUpdate:Float->Void;
-	public var cancelled:Bool = false;
+import wiiu.Time;
 
-	public function new(duration:Float, callback:Void->Void, repeat:Bool, ?onUpdate:Float->Void) {
-		this.duration = duration;
-		this.callback = callback;
-		this.repeat = repeat;
-		this.onUpdate = onUpdate;
-	}
+private typedef TimerMetadata = {
+	targetTime:Int,
+	osTime:Int,
+	onComplete:Void->Void,
+	loopsLeft:Int,
+	ranInState:Bool
 }
 
 /**
-   Simple frame based timers driven by G2.deltaTime.
-**/
+ * Class for timer handlers and for callbacks.
+ */
 class G2Timer {
-	static var entries:Array<G2TimerEntry> = [];
+	static var timers:Array<TimerMetadata> = [];
 
-	public static function create(durationMs:Float, callback:Void->Void, ?repeat:Bool = false, ?onUpdate:Float->Void):G2TimerEntry {
-		final entry = new G2TimerEntry(durationMs, callback, repeat, onUpdate);
-		entries.push(entry);
-		return entry;
+	/**
+	 * Creates a new timer specified from arguments provided.
+	 * 
+	 * Note:
+	 * - If you use a small number, it will not run as per say 0.01 seconds, it triggers per frame.
+	 * 
+	 * @param seconds The current total of seconds to use.
+	 * @param onComplete Callback function to use.
+	 * @param loops How many loops do you wanna use? 0 or less for Infinite.
+	 */
+	public static function start(seconds:Float, onComplete:Void->Void, loops:Int = -1) {
+		timers.push({
+			targetTime: Std.int(seconds * 1000),
+			osTime: Std.int(Time.millis()),
+			onComplete: onComplete,
+			loopsLeft: loops < 1 ? -1 : Std.int(Math.abs(loops)),
+			ranInState: G2.substate == null
+		});
 	}
 
-	public static function cancel(entry:G2TimerEntry):Void {
-		if (entry == null) return;
-		entry.cancelled = true;
-	}
+	/**
+	 * Should not be used.
+	 */
+	public static function update() {
+		if (timers.length == 0) {
+			return;
+		}
 
-	public static function update():Void {
-		var i = entries.length - 1;
-		while (i >= 0) {
-			final entry = entries[i];
-			if (entry.cancelled) {
-				entries.splice(i, 1);
-			} else {
-				entry.elapsed += G2.deltaTime;
-				if (entry.onUpdate != null)
-					entry.onUpdate(Math.min(entry.elapsed / entry.duration, 1));
-				if (entry.elapsed >= entry.duration) {
-					if (entry.repeat) entry.elapsed = 0;
-					else entries.splice(i, 1);
-					if (entry.callback != null) entry.callback();
+		final osTime:Int = Std.int(Time.millis());
+		for (timer in timers) {
+			if (timer.ranInState == (G2.substate != null)) {
+				continue;
+			}
+
+			if (osTime >= timer.osTime + timer.targetTime) {
+				timer.onComplete();
+				timer.osTime += timer.targetTime;
+
+				if (timer.loopsLeft != -1) {
+					if (timer.loopsLeft < 1) {
+						timers.remove(timer);
+						continue;
+					}
+
+					timer.loopsLeft--;
 				}
 			}
-			i--;
 		}
 	}
 
-	public static function reset():Void
-		entries.splice(0, entries.length);
+	/**
+	 * Reset the entire array for timers.
+	 */
+	public static function reset() {
+		timers = [];
+	}
 }

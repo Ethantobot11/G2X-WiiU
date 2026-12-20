@@ -1,81 +1,415 @@
 package g2x;
 
-class G2TweenEntry {
-	public var from:Float;
-	public var to:Float;
-	public var duration:Float;
-	public var elapsed:Float = 0;
-	public var easing:Float->Float;
-	public var onUpdate:Float->Void;
-	public var onComplete:Void->Void;
-	public var cancelled:Bool = false;
+import wiiu.Time;
+import g2x.G2Math;
+import g2x.G2;
+import g2x.G2Color;
 
-	public function new(from:Float, to:Float, duration:Float, onUpdate:Float->Void, easing:Float->Float, onComplete:Void->Void) {
-		this.from = from;
-		this.to = to;
-		this.duration = duration;
-		this.onUpdate = onUpdate;
-		this.easing = easing;
-		this.onComplete = onComplete;
-	}
+enum abstract G2Ease(Int) {
+	var LINEAR;
+	var SINE_IN;
+	var SINE_OUT;
+	var SINE_INOUT;
+	var QUAD_IN;
+	var QUAD_OUT;
+	var QUAD_INOUT;
+	var CUBE_IN;
+	var CUBE_OUT;
+	var CUBE_INOUT;
+	var QUART_IN;
+	var QUART_OUT;
+	var QUART_INOUT;
+	var QUINT_IN;
+	var QUINT_OUT;
+	var QUINT_INOUT;
+	var SMOOTHSTEP_IN;
+	var SMOOTHSTEP_OUT;
+	var SMOOTHSTEP_INOUT;
+	var SMOOTHERSTEP_IN;
+	var SMOOTHERSTEP_OUT;
+	var SMOOTHERSTEP_INOUT;
+	var BOUNCE_IN;
+	var BOUNCE_OUT;
+	var BOUNCE_INOUT;
+	var CIRC_IN;
+	var CIRC_OUT;
+	var CIRC_INOUT;
+	var EXPO_IN;
+	var EXPO_OUT;
+	var EXPO_INOUT;
+	var BACK_IN;
+	var BACK_OUT;
+	var BACK_INOUT;
+	var ELASTIC_IN;
+	var ELASTIC_OUT;
+	var ELASTIC_INOUT;
+}
+
+enum abstract CTTypes(Int) {
+	var OBJECT;
+	var VARIABLE;
+}
+
+private typedef G2TweenProps = {
+	var variableToUse:String;
+	var destination:Float;
+	var ?prop:Dynamic;
+	var oldValue:Float;
+}
+
+typedef G2TweenOptions = {
+	/**
+	 * The style of ease to use as.
+	 */
+	var ?ease:G2Ease;
+
+	/**
+	 * Callback function for tween completion.
+	 */
+	var ?onComplete:Void->Void;
+
+	/**
+	 * Callback function per frame called, if it's by a number then it returns the number, else returns as a percentage (0 - 1).
+	 */
+	var ?onUpdate:Float->Void;
+
+	/**
+	 * Delay before the tween starts, in seconds.
+	 */
+	var ?startDelay:Float;
+}
+
+private typedef G2TweenArray = {
+	variable:Null<Dynamic>,
+	props:Array<G2TweenProps>,
+	oldTime:Int,
+	length:Float,
+	state:Bool,
+	tweenType:CTTypes,
+	options:G2TweenOptions,
+	delay:Float
 }
 
 /**
-   Value tweens driven by G2.deltaTime - a small `citro.backend.CitroTween`
-   equivalent.
-**/
+ * Class for doing tweens and such.
+ */
 class G2Tween {
-	public static var cta:Array<G2TweenEntry> = [];
+	public static var cta:Array<G2TweenArray> = [];
 
-	public static function create(from:Float, to:Float, durationMs:Float, onUpdate:Float->Void,
-		?easing:Float->Float, ?onComplete:Void->Void):G2TweenEntry {
-		final entry = new G2TweenEntry(from, to, durationMs, onUpdate, easing == null ? easeOutQuad : easing, onComplete);
-		cta.push(entry);
-		onUpdate(from);
-		return entry;
+	static function createOptions(option:Null<G2TweenOptions>):G2TweenOptions {
+		if (option == null) {
+			return {
+				ease: LINEAR
+			}
+		}
+
+		if (option.ease == null) option.ease = LINEAR;
+		return option;
 	}
 
-	public static function cancel(entry:G2TweenEntry):Void {
-		if (entry != null) entry.cancelled = true;
+	/**
+	 * Creates and starts a new tween from number to number.
+	 * @param from Starting number.
+	 * @param to Ending number.
+	 * @param duration How long in seconds do you want it to tween for?
+	 * @param options The current options to set up for the tween, can be null for default settings.
+	 */
+	public static function tweenNumber(from:Float, to:Float, duration:Float = 1, options:Null<G2TweenOptions> = null):Bool {
+		options = createOptions(options);
+		if (options.onUpdate == null) {
+			return false;
+		}
+
+		var delay = options.startDelay != null ? options.startDelay * 1000 : 0;
+
+		return cta.push({
+			variable: null,
+			props: [{
+				variableToUse: "",
+				destination: to,
+				oldValue: from
+			}],
+			oldTime: Std.int(Time.millis()),
+			length: Std.int(duration * 1000),
+			state: G2.substate == null,
+			tweenType: VARIABLE,
+			options: options,
+			delay: delay
+		}) != 0;
 	}
 
-	public static function update():Void {
-		var i = cta.length - 1;
-		while (i >= 0) {
-			final entry = cta[i];
-			if (entry.cancelled) {
-				cta.splice(i, 1);
-			} else {
-				entry.elapsed += G2.deltaTime;
-				var t = entry.duration <= 0 ? 1.0 : Math.min(entry.elapsed / entry.duration, 1);
-				final value = entry.from + (entry.to - entry.from) * entry.easing(t);
-				if (entry.onUpdate != null) entry.onUpdate(value);
-				if (t >= 1) {
-					cta.splice(i, 1);
-					if (entry.onComplete != null) entry.onComplete();
+	/**
+	 * Creates and starts a new tween from object.
+	 * @param object Object to use as.
+	 * @param props A dynamic object mapper for the properties to use for this object (e.g., { x: 100, y: 50 }).
+	 * @param duration How long in seconds do you want it to tween for?
+	 * @param options The current options to set up for the tween, can be null for default settings.
+	 */
+	public static function tweenObject(object:Dynamic, props:Dynamic, duration:Float = 1, options:Null<G2TweenOptions> = null):Bool {
+		if (object == null || !Reflect.isObject(object)) {
+			return false;
+		}
+
+		final propStates:Array<G2TweenProps> = [];
+		for (pName in Reflect.fields(props)) {
+			final item:Float = Reflect.field(props, pName);
+			final fieldPaths:Array<String> = pName.split(".");
+
+			var field = object;
+			if (fieldPaths.length > 1) {
+				for (index => path in fieldPaths) {
+					if (index == fieldPaths.length-1) {
+						break;
+					}
+					field = Reflect.getProperty(field, path);
+					if (!Reflect.isObject(field)) {
+						throw 'Object Property "$path" is not an object.';
+					}
 				}
 			}
-			i--;
+
+			if (field == null) {
+				throw 'Object does not have the property "$pName"';
+			}
+
+			final name:String = fieldPaths.pop();
+			propStates.push({
+				variableToUse: name,
+				destination: item,
+				oldValue: Reflect.getProperty(field, name),
+				prop: field
+			});
+		}
+
+		if (propStates.length == 0) {
+			return false;
+		}
+
+		var opts = createOptions(options);
+		var delay = opts.startDelay != null ? opts.startDelay * 1000 : 0;
+
+		return cta.push({
+			variable: object,
+			props: propStates,
+			oldTime: Std.int(Time.millis()),
+			length: duration * 1000,
+			state: G2.substate == null,
+			tweenType: OBJECT,
+			options: opts,
+			delay: delay
+		}) != 0;
+	}
+
+	/**
+	 * Creates and starts a new color tween on an object.
+	 * @param object Object containing the color property (e.g., a G2Sprite).
+	 * @param prop The string name of the color property (e.g., "color" or "alpha").
+	 * @param toColor The destination G2Color.
+	 * @param duration How long in seconds.
+	 * @param options Tween options (ease, onComplete, etc.).
+	 */
+	public static function tweenColor(object:Dynamic, prop:String, toColor:G2Color, duration:Float = 1, options:Null<G2TweenOptions> = null):Bool {
+		if (object == null || !Reflect.isObject(object)) return false;
+		final currentColor:G2Color = Reflect.getProperty(object, prop);	
+		final startR = currentColor.red;
+		final startG = currentColor.green;
+		final startB = currentColor.blue;
+		final startA = currentColor.alpha;
+		final endR = toColor.red;
+		final endG = toColor.green;
+		final endB = toColor.blue;
+		final endA = toColor.alpha;
+		var opts = createOptions(options);
+		opts.onUpdate = function(t:Float) {
+			final newR = Std.int(startR + (endR - startR) * t);
+			final newG = Std.int(startG + (endG - startG) * t);
+			final newB = Std.int(startB + (endB - startB) * t);
+			final newA = Std.int(startA + (endA - startA) * t);
+			Reflect.setProperty(object, prop, G2Color.fromRGB(newR, newG, newB, newA));
+		};
+
+		var delay = opts.startDelay != null ? opts.startDelay * 1000 : 0;
+		return cta.push({
+			variable: object,
+			props: [{
+				variableToUse: prop,
+				destination: 1,
+				oldValue: 0,
+				prop: object
+			}],
+			oldTime: Std.int(Time.millis()),
+			length: Std.int(duration * 1000),
+			state: G2.substate == null,
+			tweenType: OBJECT,
+			options: opts,
+			delay: delay
+		}) != 0;
+	}
+
+	/**
+	 * Alias for tweenObject to match FlxTween.tween
+	 */
+	public static inline function tween(object:Dynamic, props:Dynamic, duration:Float = 1, options:Null<G2TweenOptions> = null):Bool {
+		return tweenObject(object, props, duration, options);
+	}
+
+	/**
+	 * Alias for tweenNumber to match FlxTween.num
+	 */
+	public static inline function num(from:Float, to:Float, duration:Float = 1, options:Null<G2TweenOptions> = null):Bool {
+		return tweenNumber(from, to, duration, options);
+	}
+
+	/**
+	 * Alias for cancelTweensFrom to match FlxTween.cancelTweensOf
+	 */
+	public static inline function cancelTweensOf(object:Dynamic):Void {
+		cancelTweensFrom(object);
+	}
+
+	/**
+	 * Updates all tweens, should not be used.
+	 * @param delta Time since last frame in milliseconds.
+	 */
+	public static function clear():Void {
+		cta.splice(0, cta.length);
+	}
+
+	public static function update() {
+		for (spr in cta) {
+			if (spr.state == (G2.substate != null)) {
+				continue;
+			}
+
+			var currentTime = Std.int(Time.millis()) - spr.oldTime;
+			if (currentTime < spr.delay) {
+				continue;
+			}
+
+			final progress:Float = G2Math.clamp((currentTime - spr.delay) / spr.length, 0, 1);
+			var useVar:Float = progress;
+			for (prop in spr.props) {
+				final res:Float = G2Math.lerp(prop.oldValue, prop.destination, applyEase(spr.options.ease, progress));
+				switch (spr.tweenType) {
+					case OBJECT:
+						Reflect.setProperty(prop.prop, prop.variableToUse, res);
+
+					case VARIABLE:
+						useVar = res;
+				}
+			}
+
+			if (spr.options.onUpdate != null) {
+				spr.options.onUpdate(useVar);
+			}
+
+			if (progress >= 1) {
+				if (spr.options.onComplete != null) {
+					spr.options.onComplete();
+				}
+				cta.remove(spr);
+			}
 		}
 	}
 
-	public static function clear():Void
-		cta.splice(0, cta.length);
-
-	// ---- Easing functions ----
-	public static inline function linear(t:Float):Float return t;
-	public static inline function easeInQuad(t:Float):Float return t * t;
-	public static inline function easeOutQuad(t:Float):Float return 1 - (1 - t) * (1 - t);
-	public static inline function easeInOutQuad(t:Float):Float return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-	public static inline function easeInCubic(t:Float):Float return t * t * t;
-	public static inline function easeOutCubic(t:Float):Float return 1 - Math.pow(1 - t, 3);
-	public static function easeOutBack(t:Float):Float {
-		final c1 = 1.70158;
-		final c3 = c1 + 1;
-		return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+	/**
+	 * Cancels any tweens provided from the object argument.
+	 * @param object Object to cancel tweens.
+	 */
+	public static function cancelTweensFrom(object:Dynamic) {
+		for (s in cta) {
+			if (s.variable == object) {
+				cta.remove(s);
+			}
+		}
 	}
-	public static function easeOutElastic(t:Float):Float {
-		if (t == 0 || t == 1) return t;
-		return Math.pow(2, -10 * t) * Math.sin((t * 10 - 0.75) * (2 * Math.PI / 3)) + 1;
+
+	/**
+	 * Alias for G2Timer.start - runs a callback after a delay.
+	 */
+	public static inline function timer(seconds:Float, onComplete:Void->Void, loops:Int = -1):Void {
+		G2Timer.start(seconds, onComplete, loops);
+	}
+
+	static function smoothStepInOut(t:Float):Float {
+		return t * t * (t * -2 + 3);
+	}
+
+	static function smootherStepInOut(t:Float):Float {
+		return t * t * t * (t * (t * 6 - 15) + 10);
+	}
+
+	static final B3:Float = 1.5 / 2.75;
+	static final B5:Float = 2.25 / 2.75;
+	static final B6:Float = 2.625 / 2.75;
+
+	static function bounceOut(t:Float):Float {
+		if (t < 1 / 2.75) return 7.5625 * t * t;
+		if (t < 2 / 2.75) return 7.5625 * (t - B3) * (t - B3) + .75;
+		if (t < 2.5 / 2.75) return 7.5625 * (t - B5) * (t - B5) + .9375;
+		return 7.5625 * (t - B6) * (t - B6) + .984375;
+	}
+
+	static function backInOut(t:Float):Float {
+		t *= 2;
+		if (t < 1) return t * t * (2.70158 * t - 1.70158) / 2;
+		t--;
+		return (1 - (t--) * (t) * (-2.70158 * t - 1.70158)) / 2 + .5;
+	}
+
+	static function applyEase(ease:G2Ease, t:Float):Float {
+		return switch(ease) {
+			case LINEAR: t;
+
+			case SINE_IN: 1 - Math.cos((t * Math.PI) / 2);
+			case SINE_OUT: Math.sin((t * Math.PI) / 2);
+			case SINE_INOUT: -(Math.cos(Math.PI * t) - 1) / 2;
+
+			case QUAD_IN: t * t;
+			case QUAD_OUT: -t * (t - 2);
+			case QUAD_INOUT: t <= .5 ? t * t * 2 : 1 - (t--) * t * 2;
+
+			case CUBE_IN: t * t * t;
+			case CUBE_OUT: 1 + (t--) * t * t;
+			case CUBE_INOUT: t <= .5 ? t * t * t * 4 : 1 + (t--) * t * t * 4;
+
+			case QUART_IN: t * t * t * t;
+			case QUART_OUT: 1 - (t -= 1) * t * t * t;
+			case QUART_INOUT: t <= .5 ? t * t * t * t * 8 : (1 - (t = t * 2 - 2) * t * t * t) / 2 + .5;
+
+			case QUINT_IN: t * t * t * t * t;
+			case QUINT_OUT: (t = t - 1) * t * t * t * t + 1;
+			case QUINT_INOUT: ((t *= 2) < 1) ? (t * t * t * t * t) / 2 : ((t -= 2) * t * t * t * t + 2) / 2;
+
+			case SMOOTHSTEP_IN: 2 * smoothStepInOut(t / 2);
+			case SMOOTHSTEP_OUT: 2 * smoothStepInOut(t / 2 + 0.5) - 1;
+			case SMOOTHSTEP_INOUT: smoothStepInOut(t);
+
+			case SMOOTHERSTEP_IN: 2 * smootherStepInOut(t / 2);
+			case SMOOTHERSTEP_OUT: 2 * smootherStepInOut(t / 2 + 0.5) - 1;
+			case SMOOTHERSTEP_INOUT: smootherStepInOut(t);
+
+			case BOUNCE_IN: 1 - bounceOut(1 - t);
+			case BOUNCE_OUT: bounceOut(t);
+			case BOUNCE_INOUT: t < 0.5 ? (1 - bounceOut(1 - 2 * t)) / 2 : (1 + bounceOut(2 * t - 1)) / 2;
+
+			case CIRC_IN: -(Math.sqrt(1 - t * t) - 1);
+			case CIRC_OUT: Math.sqrt(1 - (t - 1) * (t - 1));
+			case CIRC_INOUT: t <= .5 ? (Math.sqrt(1 - t * t * 4) - 1) / -2 : (Math.sqrt(1 - (t * 2 - 2) * (t * 2 - 2)) + 1) / 2;
+
+			case EXPO_IN: Math.pow(2, 10 * (t - 1));
+			case EXPO_OUT: -Math.pow(2, -10 * t) + 1;
+			case EXPO_INOUT: t < .5 ? Math.pow(2, 10 * (t * 2 - 1)) / 2 : (-Math.pow(2, -10 * (t * 2 - 1)) + 2) / 2;
+
+			case BACK_IN: t * t * (2.70158 * t - 1.70158);
+			case BACK_OUT: 1 - (t--) * (t) * (-2.70158 * t - 1.70158);
+			case BACK_INOUT: backInOut(t);
+
+			case ELASTIC_IN: -(1 * Math.pow(2, 10 * (t -= 1)) * Math.sin((t - (.4 / (2 * Math.PI) * Math.asin(1 / 1))) * (2 * Math.PI) / .4));
+			case ELASTIC_OUT: (1 * Math.pow(2, -10 * t) * Math.sin((t - (.4 / (2 * Math.PI) * Math.asin(1 / 1))) * (2 * Math.PI) / .4) + 1);
+			case ELASTIC_INOUT: t < 0.5 ? -0.5 * (Math.pow(2, 10 * (t -= 0.5)) * Math.sin((t - (.4 / 4)) * (2 * Math.PI) / .4)) : Math.pow(2, -10 * (t -= 0.5)) * Math.sin((t - (.4 / 4)) * (2 * Math.PI) / .4) * 0.5 + 1;
+
+			default: t;
+		}
 	}
 }

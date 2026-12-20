@@ -1,58 +1,64 @@
 package g2x;
 
+import cpp.UInt32;
+
 /**
-   Deterministic pseudo random generator (xorshift32).
-**/
+ * Class that uses a randomizer by using stdlib and stuff.
+ * Do not use this class directly, instead use `G2.random`.
+ */
 class G2Random {
-	var state:Int;
-
-	public function new(?seed:Int) {
-		setSeed(seed == null ? Std.int(Date.now().getTime()) : seed);
+	/**
+	 * Returns a pseudorandom integer between min and max.
+	 * @param from The minimum value that should be returned. 1 by default.
+	 * @param to The maximum value that should be returned. 2,147,483,647 by default.
+	 * @return A Random number depending on the arguments.
+	 */
+	public function integer(from:Int = 1, to:Int = 2147483647):Int {
+		return from + Std.random(to + 1 - from);
 	}
 
-	public function setSeed(seed:Int):Void {
-		state = seed;
-		if (state == 0) state = 0x1234567;
+	/**
+	 * Alias for `integer` to perfectly match HaxeFlixel's `FlxG.random.int`.
+	 * @param from The minimum value that should be returned.
+	 * @param to The maximum value that should be returned.
+	 * @return A Random integer.
+	 */
+	public inline function int(from:Int = 1, to:Int = 2147483647):Int {
+		return integer(from, to);
 	}
 
-	public function nextInt():Int {
-		// xorshift32
-		var x = state;
-		x ^= (x << 13);
-		x ^= (x >>> 17);
-		x ^= (x << 5);
-		state = x;
-		return x & 0x7FFFFFFF;
+	/**
+	 * Returns a pseudorandom float value between Min (inclusive) and Max (exclusive).
+	 */
+	public function floating(from:Float = 1, to:Float = 2147483647):Float {
+		return from + (Math.random() * (to - from));
 	}
 
-	/** Random float in [0, 1). */
-	public function float(?min:Float = 0.0, ?max:Float = 1.0):Float
-		return min + (nextInt() / 2147483647.0) * (max - min);
-
-	/** Random int in [min, max] (inclusive). */
-	public function int(min:Int, max:Int):Int {
-		if (max <= min) return min;
-		return min + nextInt() % (max - min + 1);
+	/**
+	 * Returns true or false based on the chance value (default 50%).
+	 */
+	public function boolean(chance:Float = 50):Bool {
+		return floating(0, G2Math.clamp(chance, 0, 100)) < chance;
 	}
 
-	public function chance(probability:Float):Bool
-		return float() < probability;
-
-	public function pick<T>(array:Array<T>):T {
-		if (array == null || array.length == 0) return null;
-		return array[int(0, array.length - 1)];
+	/**
+	 * Returns a random color depending by the arguments.
+	 */
+	public function color(from:Int = 0xFF000000, to:Int = 0xFFFFFFFF):UInt32 {
+		final fromArr:Array<Int> = [for (i in 0...4) (from >> i * 8) & 0xFF];
+		final toArr:Array<Int> = [for (i in 0...4) (to >> i * 8) & 0xFF];
+		return integer(fromArr[3], toArr[3]) << 24 |
+		       integer(fromArr[2], toArr[2]) << 16 |
+		       integer(fromArr[1], toArr[1]) << 8 |
+		       integer(fromArr[0], toArr[0]);
 	}
 
-	public function shuffle<T>(array:Array<T>):Array<T> {
-		if (array == null) return array;
-		var i = array.length - 1;
-		while (i > 0) {
-			final j = int(0, i);
-			final tmp = array[i];
-			array[i] = array[j];
-			array[j] = tmp;
-			i--;
-		}
-		return array;
+	/**
+	 * Gets and picks a random option from this array.
+	 */
+	public function array<T>(Array:Array<T>):T {
+		return Array[integer(0, Array.length - 1)];
 	}
+
+	public function new() {}
 }

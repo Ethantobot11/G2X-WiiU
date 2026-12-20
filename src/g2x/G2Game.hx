@@ -3,7 +3,6 @@ package g2x;
 import wiiu.Input;
 import wiiu.ProcUI;
 import wiiu.Time;
-import g2x.state.G2State;
 
 /**
    Runs the game: sets up G2, ProcUI and native input, then loops until the
@@ -11,6 +10,11 @@ import g2x.state.G2State;
 **/
 class G2Game {
 	public static var shouldQuit:Bool = false;
+
+	/** citro-compatible alias for `shouldQuit`. */
+	public static var _shouldQuit(get, set):Bool;
+	static function get__shouldQuit():Bool return shouldQuit;
+	static function set__shouldQuit(value:Bool):Bool return shouldQuit = value;
 
 	/** Boots the framework and runs the given state until the app exits. */
 	public static function start(initial:G2State):Void {
@@ -74,6 +78,7 @@ class G2Game {
 			G2Input.update();
 			G2Timer.update();
 			G2Tween.update();
+			if (G2.sound != null) G2.sound.update();
 
 			if (update != null) update(delta);
 

@@ -10,13 +10,9 @@ import sdl.SDL_Renderer;
 import sdl.SDL_Texture;
 import sdl.SDL_Window;
 import g2x.font.Font8x8;
-import g2x.math.G2Math;
-import g2x.object.G2Object;
-import g2x.state.G2State;
-import g2x.state.G2SubState;
 
 /**
-   G2 is the core of G2X - the equivalent of `citro.CitroG` on the Wii U.
+   G2 is the core of G2X.
 
    It owns the SDL window/renderer (the Wii U video backend is GX2 based),
    the 8x8 built-in font texture and the global game state.
@@ -27,6 +23,12 @@ class G2 {
 	public static inline var TV_HEIGHT:Int = 720;
 	public static inline var DRC_WIDTH:Int = 854;
 	public static inline var DRC_HEIGHT:Int = 480;
+
+	/** citro-compatible screen size aliases. */
+	public static inline var WIDTH:Int = TV_WIDTH;
+	public static inline var HEIGHT:Int = TV_HEIGHT;
+	public static inline var BOTTOM_WIDTH:Int = DRC_WIDTH;
+	public static inline var BOTTOM_HEIGHT:Int = DRC_HEIGHT;
 
 	/** Logical screen size (TV). */
 	public static var width(default, null):Int = TV_WIDTH;
@@ -69,6 +71,7 @@ class G2 {
 	public static var random:G2Random = new G2Random();
 	public static var caches:G2Cache = new G2Cache();
 	public static var save:G2Save = new G2Save();
+	public static var sound:G2SoundSystem = new G2SoundSystem();
 
 	// =====================================================================
 	//  Setup
@@ -361,5 +364,10 @@ class G2 {
 		if (objects == null)
 			objects = substate == null ? (state == null ? [] : state.members) : substate.members;
 		return objects.filter(o -> isTouching(o));
+	}
+
+	public static function openURL(url:String):Int {
+		trace("G2.openURL: " + url + " (the Wii U browser is a separate app)");
+		return -1;
 	}
 }

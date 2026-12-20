@@ -21,6 +21,7 @@
 # Renderer libraries
 -D sdl
 -D sdl_image
+-D sdl_mixer
 
 # romfs support (romfs-wiiu)
 #-D romfs

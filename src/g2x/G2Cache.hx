@@ -3,13 +3,18 @@ package g2x;
 import cpp.Pointer;
 import sdl.SDL;
 import sdl.SDL_Texture;
+import g2x.G2;
 
 /**
-   Texture + metadata cache, the Wii U equivalent of `citro.backend.CitroCache`.
+   Texture + metadata cache.
+
+   Textures stay alive for the whole session - freeing them while sprites
+   still hold a pointer would be a use-after-free. Metadata is cleared with
+   the cache.
 **/
 class G2Cache {
-	var textures:Map<String, Pointer<SDL_Texture>>;
-	var meta:Map<String, Dynamic>;
+	public var textures:Map<String, Pointer<SDL_Texture>>;
+	public var meta:Map<String, Dynamic>;
 
 	public function new() {
 		textures = new Map();
@@ -18,6 +23,9 @@ class G2Cache {
 
 	public function exists(path:String):Bool
 		return textures.exists(path) || meta.exists(path);
+
+	public function hasTexture(path:String):Bool
+		return textures.exists(path);
 
 	/** Loads (once) and returns the texture for an image path. */
 	public function getTexture(path:String):Pointer<SDL_Texture> {
@@ -29,30 +37,29 @@ class G2Cache {
 		return texture;
 	}
 
-	public function hasTexture(path:String):Bool
-		return textures.exists(path);
+	public function get(path:String):Dynamic
+		return textures.exists(path) ? textures.get(path) : meta.get(path);
 
-	public function setMeta(key:String, value:Dynamic):Void
-		meta.set(key, value);
-
-	public function getMeta(key:String):Dynamic
-		return meta.get(key);
-
-	public function set(key:String, value:Dynamic):Void
-		meta.set(key, value);
-
-	public function get(key:String):Dynamic
-		return meta.get(key);
-
-	public function remove(key:String):Void {
-		textures.remove(key);
-		meta.remove(key);
+	public function set(path:String, value:Dynamic):Void {
+		if (value != null) meta.set(path, value);
 	}
 
+	public function getMeta(path:String):Dynamic
+		return meta.get(path);
+
+	public function setMeta(path:String, value:Dynamic):Void
+		meta.set(path, value);
+
+	public function remove(path:String):Void {
+		textures.remove(path);
+		meta.remove(path);
+	}
+
+	public function keyValueIterator():Iterator<{key:String, value:Dynamic}>
+		return meta.keyValueIterator();
+
 	public function clear():Void {
-		for (texture in textures)
-			if (texture != null) SDL.destroyTexture(texture);
-		textures.clear();
+		// textures are intentionally kept alive
 		meta.clear();
 	}
 }

@@ -47,4 +47,84 @@ class G2Input {
 
 	public static inline function anyPressed():Bool
 		return pressed != 0;
+
+	// ---- citro/3DS-compatible key helpers ----
+
+	public static var touch(get, never):{px:Int, py:Int};
+	static function get_touch():{px:Int, py:Int}
+		return { px: touchX, py: touchY };
+
+	static function keyMask(pressedOnly:Bool):Int {
+		var mask = 0;
+		final src = pressedOnly ? pressed : held;
+		if ((src & (G2Button.A : Int)) != 0) mask |= G2Key.A;
+		if ((src & (G2Button.B : Int)) != 0) mask |= G2Key.B;
+		if ((src & (G2Button.X : Int)) != 0) mask |= G2Key.X;
+		if ((src & (G2Button.Y : Int)) != 0) mask |= G2Key.Y;
+		if ((src & (G2Button.UP : Int)) != 0) mask |= G2Key.UP;
+		if ((src & (G2Button.DOWN : Int)) != 0) mask |= G2Key.DOWN;
+		if ((src & (G2Button.LEFT : Int)) != 0) mask |= G2Key.LEFT;
+		if ((src & (G2Button.RIGHT : Int)) != 0) mask |= G2Key.RIGHT;
+		if ((src & (G2Button.L : Int)) != 0) mask |= G2Key.L;
+		if ((src & (G2Button.R : Int)) != 0) mask |= G2Key.R;
+		if ((src & (G2Button.ZL : Int)) != 0) mask |= G2Key.ZL;
+		if ((src & (G2Button.ZR : Int)) != 0) mask |= G2Key.ZR;
+		if ((src & (G2Button.PLUS : Int)) != 0) mask |= G2Key.START;
+		if ((src & (G2Button.MINUS : Int)) != 0) mask |= G2Key.SELECT;
+		if (touched) mask |= G2Key.TOUCH;
+		if (!pressedOnly) {
+			if (leftStickX > 0.4) mask |= G2Key.CPAD_RIGHT;
+			if (leftStickX < -0.4) mask |= G2Key.CPAD_LEFT;
+			if (leftStickY > 0.4) mask |= G2Key.CPAD_UP;
+			if (leftStickY < -0.4) mask |= G2Key.CPAD_DOWN;
+			if (rightStickX > 0.4) mask |= G2Key.CSTICK_RIGHT;
+			if (rightStickX < -0.4) mask |= G2Key.CSTICK_LEFT;
+			if (rightStickY > 0.4) mask |= G2Key.CSTICK_UP;
+			if (rightStickY < -0.4) mask |= G2Key.CSTICK_DOWN;
+		}
+		return mask;
+	}
+
+	public static function keyHeld(key:Int):Bool
+		return (keyMask(false) & key) != 0;
+
+	public static function keyPressed(key:Int):Bool
+		return (keyMask(true) & key) != 0;
+
+	public static function keyReleased(key:Int):Bool
+		return (released & key) != 0;
+}
+
+/**
+   3DS-style key constants, kept for citro-compatible code.
+   Values are independent bit flags.
+**/
+class G2Key {
+	public static inline var A:Int = 0x00000001;
+	public static inline var B:Int = 0x00000002;
+	public static inline var SELECT:Int = 0x00000004;
+	public static inline var START:Int = 0x00000008;
+	public static inline var DRIGHT:Int = 0x00000010;
+	public static inline var DLEFT:Int = 0x00000020;
+	public static inline var DUP:Int = 0x00000040;
+	public static inline var DDOWN:Int = 0x00000080;
+	public static inline var R:Int = 0x00000100;
+	public static inline var L:Int = 0x00000200;
+	public static inline var X:Int = 0x00000400;
+	public static inline var Y:Int = 0x00000800;
+	public static inline var ZL:Int = 0x00001000;
+	public static inline var ZR:Int = 0x00002000;
+	public static inline var TOUCH:Int = 0x00004000;
+	public static inline var CSTICK_RIGHT:Int = 0x00008000;
+	public static inline var CSTICK_LEFT:Int = 0x00010000;
+	public static inline var CSTICK_UP:Int = 0x00020000;
+	public static inline var CSTICK_DOWN:Int = 0x00040000;
+	public static inline var CPAD_RIGHT:Int = 0x00080000;
+	public static inline var CPAD_LEFT:Int = 0x00100000;
+	public static inline var CPAD_UP:Int = 0x00200000;
+	public static inline var CPAD_DOWN:Int = 0x00400000;
+	public static inline var UP:Int = DUP;
+	public static inline var DOWN:Int = DDOWN;
+	public static inline var LEFT:Int = DLEFT;
+	public static inline var RIGHT:Int = DRIGHT;
 }

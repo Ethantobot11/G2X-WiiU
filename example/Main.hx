@@ -3,9 +3,9 @@ import g2x.G2Color;
 import g2x.G2Game;
 import g2x.G2Input;
 import g2x.G2Button;
-import g2x.object.G2Sprite;
-import g2x.object.G2Text;
-import g2x.state.G2State;
+import g2x.G2Sprite;
+import g2x.G2Text;
+import g2x.G2State;
 
 class Main {
 	static function main() {
@@ -21,7 +21,7 @@ class HelloState extends G2State {
 
 	override function create() {
 		title = new G2Text(40, 40, "Hello Wii U from G2X!");
-		title.textScale = 3;
+		title.scale.set(3, 3);
 		title.color = G2Color.WHITE;
 		add(title);
 
@@ -30,7 +30,7 @@ class HelloState extends G2State {
 		add(box);
 
 		hint = new G2Text(40, 640, "Left stick: move  A: recolor  MINUS: quit");
-		hint.textScale = 2;
+		hint.scale.set(2, 2);
 		hint.color = G2Color.GRAY;
 		add(hint);
 	}
