@@ -53,16 +53,34 @@ class G2 {
 	static var initialized:Bool = false;
 
 	/**
-	   Draw target used by the draw calls: true = GamePad (854x480),
-	   false = TV (1280x720). Set by G2Object subclasses before drawing.
+	   Draw target used by the draw calls: true = GamePad, false = TV.
+	   Set by G2Object subclasses before drawing.
 	**/
 	public static var bottom:Bool = false;
 
+	/**
+	   Overrides the draw target for every call: -1 = use each object's own
+	   screen, 0 = force TV, 1 = force GamePad. G2Game uses this to mirror the
+	   frame onto both screens.
+	**/
+	public static var forceBottom:Int = -1;
+
+	/** True during the mirrored second draw pass (input effects suppressed). */
+	public static var mirrorPass:Bool = false;
+
+	/** Whether the GamePad renderer exists. */
+	public static inline function hasDrc():Bool
+		return drcRenderer != null;
+
+	/** Effective draw target as a bool (true = GamePad). */
+	public static inline function onBottom():Bool
+		return forceBottom >= 0 ? forceBottom == 1 : (bottom && drcRenderer != null);
+
 	public static inline function activeRenderer():Pointer<SDL_Renderer>
-		return bottom && drcRenderer != null ? drcRenderer : renderer;
+		return onBottom() ? drcRenderer : renderer;
 
 	static inline function targetIndex():Int
-		return bottom && drcRenderer != null ? 1 : 0;
+		return onBottom() ? 1 : 0;
 
 	// Helper textures exist once per renderer (TV and GamePad).
 	static var whiteTextureTV:Pointer<SDL_Texture>;
@@ -398,10 +416,12 @@ class G2 {
 	}
 
 	public static function endFrame():Void {
-		// On Wii U both scan buffers are flipped together, so a single
-		// present per frame is enough - presenting twice alternates the
-		// TV and GamePad contents and flickers.
+		// Both scan buffers are flipped by every present, so presenting the
+		// TV and the GamePad each frame alternates their contents. The frame
+		// is mirrored onto both screens (see G2Game), so both buffers hold
+		// the same image and the double present is invisible.
 		SDL.renderPresent(renderer);
+		if (drcRenderer != null) SDL.renderPresent(drcRenderer);
 		frameCount++;
 	}
 

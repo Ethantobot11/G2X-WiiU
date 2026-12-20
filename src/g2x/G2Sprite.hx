@@ -123,7 +123,7 @@ class G2Sprite extends G2Object {
 		final dw = width * Math.abs(scale.x);
 		final dh = height * Math.abs(scale.y);
 		final flip = (flipX ? 1 : 0) | (flipY ? 2 : 0);
-		final tex = graphicPath != null ? G2.caches.getTexture(graphicPath, bottom) : texture;
+		final tex = graphicPath != null ? G2.caches.getTexture(graphicPath, G2.onBottom()) : texture;
 
 		if (tex == null) {
 			G2.drawRect(drawX, drawY, dw, dh, cast color, alpha, angle);

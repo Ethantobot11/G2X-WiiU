@@ -105,7 +105,23 @@ class G2Game {
 			if (update != null) update(delta);
 
 			G2.beginFrame();
-			if (draw != null) draw();
+			if (draw != null) {
+				// First pass: everything on the TV.
+				G2.forceBottom = 0;
+				draw();
+				// Second pass: the same frame on the GamePad. Time is frozen
+				// and input effects are suppressed so nothing updates twice.
+				if (G2.hasDrc()) {
+					final dt = G2.deltaTime;
+					G2.deltaTime = 0;
+					G2.mirrorPass = true;
+					G2.forceBottom = 1;
+					draw();
+					G2.mirrorPass = false;
+					G2.deltaTime = dt;
+				}
+				G2.forceBottom = -1;
+			}
 			if (G2.inputDebug) G2.drawInputDebug();
 			G2.endFrame();
 

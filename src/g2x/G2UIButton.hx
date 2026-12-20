@@ -47,7 +47,7 @@ class G2UIButton extends G2Sprite
 		{
 			isHovered = false;
 		}
-		if (isHovered && (G2Input.keyPressed(G2Key.A) || G2Input.keyPressed(G2Key.TOUCH)))
+		if (!G2.mirrorPass && isHovered && (G2Input.keyPressed(G2Key.A) || G2Input.keyPressed(G2Key.TOUCH)))
 		{
 			if (onClicked != null)
 				onClicked();
