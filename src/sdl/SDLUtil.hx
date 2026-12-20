@@ -53,6 +53,17 @@ static inline SDL_Surface *g2x_sdl_load_bmp(const char *path)
 	return SDL_LoadBMP(path);
 }
 
+static inline int g2x_sdl_poll_quit()
+{
+	SDL_Event e;
+	while (SDL_PollEvent(&e))
+	{
+		if (e.type == SDL_QUIT)
+			return 1;
+	}
+	return 0;
+}
+
 static int g2x_sdl_tex_w = 0;
 static int g2x_sdl_tex_h = 0;
 
@@ -87,6 +98,10 @@ class SDLUtil {
 
 	public static inline function loadBmp(path:String):Pointer<SDL_Surface>
 		return untyped __cpp__('g2x_sdl_load_bmp({0})', path);
+
+	/** Polls SDL events; returns true when the app should quit. */
+	public static inline function pollQuit():Bool
+		return untyped __cpp__('g2x_sdl_poll_quit()') != 0;
 
 	public static inline function queryTexture(t:Pointer<SDL_Texture>):Void
 		untyped __cpp__('g2x_sdl_query_texture({0})', t);

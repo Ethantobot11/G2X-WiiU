@@ -25,6 +25,7 @@ class G2Sprite extends G2Object {
 	public var flipY:Bool = false;
 
 	public var texture(default, null):Pointer<SDL_Texture>;
+	public var graphicPath(default, null):String = null;
 
 	public function new(x:Float = 0, y:Float = 0) {
 		super();
@@ -53,6 +54,7 @@ class G2Sprite extends G2Object {
 	}
 
 	public function loadGraphic(file:String, ?frameWidth:Float = 0, ?frameHeight:Float = 0):Bool {
+		graphicPath = file;
 		texture = G2.caches.getTexture(file);
 		if (texture == null) {
 			trace("ERROR: Failed to load graphic: " + file);
@@ -95,6 +97,7 @@ class G2Sprite extends G2Object {
 		if (Sprite == null) return false;
 
 		texture = Sprite.texture;
+		graphicPath = Sprite.graphicPath;
 		width = Sprite.width;
 		height = Sprite.height;
 		sheetWidth = Sprite.sheetWidth;
@@ -120,21 +123,22 @@ class G2Sprite extends G2Object {
 		final dw = width * Math.abs(scale.x);
 		final dh = height * Math.abs(scale.y);
 		final flip = (flipX ? 1 : 0) | (flipY ? 2 : 0);
+		final tex = graphicPath != null ? G2.caches.getTexture(graphicPath, bottom) : texture;
 
-		if (texture == null) {
+		if (tex == null) {
 			G2.drawRect(drawX, drawY, dw, dh, cast color, alpha, angle);
 			return;
 		}
 
 		final a = Std.int(Math.max(0, Math.min(1, alpha * (((color >> 24) & 0xFF) / 255.0))) * 255);
-		SDL.setTextureColorMod(texture, (color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF);
-		SDL.setTextureAlphaMod(texture, a);
+		SDL.setTextureColorMod(tex, (color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF);
+		SDL.setTextureAlphaMod(tex, a);
 
 		if (useSrcRect)
-			G2.drawTexturePart(texture, Std.int(srcX), Std.int(srcY), Std.int(srcWidth), Std.int(srcHeight),
+			G2.drawTexturePart(tex, Std.int(srcX), Std.int(srcY), Std.int(srcWidth), Std.int(srcHeight),
 				drawX, drawY, dw, dh, angle, flip);
 		else
-			G2.drawTexturePart(texture, 0, 0, Std.int(sheetWidth), Std.int(sheetHeight),
+			G2.drawTexturePart(tex, 0, 0, Std.int(sheetWidth), Std.int(sheetHeight),
 				drawX, drawY, dw, dh, angle, flip);
 	}
 

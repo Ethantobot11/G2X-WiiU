@@ -5,8 +5,11 @@ import wiiu.ProcUI;
 import wiiu.Time;
 
 /**
-   Runs the game: sets up G2, ProcUI and native input, then loops until the
-   HOME menu asks the app to exit.
+   Runs the game: sets up G2, input and (for non-SDL builds) ProcUI, then
+   loops until the app exits.
+
+   When SDL is used, SDL's Wii U video driver already owns WHB/ProcUI - the
+   loop just polls SDL events instead of touching ProcUI again.
 **/
 class G2Game {
 	public static var shouldQuit:Bool = false;
@@ -40,40 +43,47 @@ class G2Game {
 	}
 
 	/**
-	   Generic Wii U main loop: initializes G2/ProcUI/input if needed, then
-	   calls `update(delta)` and `draw()` every foreground frame.
+	   Generic Wii U main loop: calls `update(delta)` and `draw()` every frame
+	   until `shouldQuit` is set or the system asks the app to exit.
 	**/
 	public static function run(?update:Int->Void, ?draw:Void->Void):Void {
 		if (!G2.init()) return;
 
+		#if !sdl
 		G2.bootLog("G2Game.run: ProcUIInit");
 		ProcUI.init();
+		#end
 		G2.bootLog("G2Game.run: Input init");
 		Input.init();
 		G2.bootLog("G2Game.run: loop start");
+
 		var last = Time.millis();
 		var fpsTime = 0.0;
 		var fpsFrames = 0;
+		#if !sdl
 		var lastStatus = -1;
+		#end
 
 		while (true) {
+			#if sdl
+			// SDL's Wii U backend processes WHB/ProcUI itself and posts SDL_QUIT.
+			if (sdl.SDLUtil.pollQuit()) break;
+			#else
 			final status = ProcUI.processMessages(true);
 			if (status != lastStatus) {
 				G2.bootLog("ProcUI status " + status);
 				lastStatus = status;
 			}
-
 			if (status == ProcUI.STATUS_EXITING) break;
-
 			if (status == ProcUI.STATUS_RELEASE_FOREGROUND) {
 				ProcUI.drawDoneRelease();
 				continue;
 			}
-
 			if (status != ProcUI.STATUS_IN_FOREGROUND) {
 				Time.sleep(0.05);
 				continue;
 			}
+			#end
 
 			final now = Time.millis();
 			var delta = Std.int(now - last);
@@ -113,7 +123,9 @@ class G2Game {
 		}
 
 		Input.shutdown();
+		#if !sdl
 		ProcUI.shutdown();
+		#end
 		G2.shutdown();
 	}
 }

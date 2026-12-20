@@ -1,7 +1,6 @@
 package g2x;
 
 import cpp.Pointer;
-import cpp.RawPointer;
 import cpp.UInt8;
 import sdl.SDL;
 import sdl.SDL_image;
@@ -16,8 +15,8 @@ using StringTools;
 /**
    G2 is the core of G2X.
 
-   It owns the SDL window/renderer (the Wii U video backend is GX2 based),
-   the 8x8 built-in font texture and the global game state.
+   It owns the SDL renderers (TV and GamePad - the Wii U video backend is
+   GX2 based), the 8x8 built-in font texture and the global game state.
 **/
 @:headerInclude("sdl/SDLUtil.h")
 class G2 {
@@ -37,10 +36,28 @@ class G2 {
 	public static var height(default, null):Int = TV_HEIGHT;
 
 	@:noCompletion public static var renderer(default, null):Pointer<SDL_Renderer>;
+	@:noCompletion public static var drcRenderer(default, null):Pointer<SDL_Renderer>;
 	static var window:Pointer<SDL_Window>;
-	static var whiteTexture:Pointer<SDL_Texture>;
-	static var fontTexture:Pointer<SDL_Texture>;
+	static var drcWindow:Pointer<SDL_Window>;
 	static var initialized:Bool = false;
+
+	/**
+	   Draw target used by the draw calls: true = GamePad (854x480),
+	   false = TV (1280x720). Set by G2Object subclasses before drawing.
+	**/
+	public static var bottom:Bool = false;
+
+	public static inline function activeRenderer():Pointer<SDL_Renderer>
+		return bottom && drcRenderer != null ? drcRenderer : renderer;
+
+	static inline function targetIndex():Int
+		return bottom && drcRenderer != null ? 1 : 0;
+
+	// Helper textures exist once per renderer (TV and GamePad).
+	static var whiteTextureTV:Pointer<SDL_Texture>;
+	static var whiteTextureDRC:Pointer<SDL_Texture>;
+	static var fontTextureTV:Pointer<SDL_Texture>;
+	static var fontTextureDRC:Pointer<SDL_Texture>;
 
 	/** Color used to clear the screen each frame. */
 	public static var clearColor:G2Color = 0xFF101018;
@@ -65,7 +82,7 @@ class G2 {
 	public static var cameraY:Float = 0;
 	public static var cameraZoom:Float = 1;
 
-	// ---- Global state, mirrors citro.CitroG ----
+	// ---- Global state ----
 	public static var state:G2State;
 	public static var substate:G2SubState;
 	public static var globalOverlay:G2Object;
@@ -79,7 +96,7 @@ class G2 {
 	//  Setup
 	// =====================================================================
 
-	/** Starts SDL, creates the window and renderer, and the font texture. */
+	/** Starts SDL, creates the TV and GamePad renderers and the font textures. */
 	public static function init(?title:String = "G2X", ?w:Int, ?h:Int):Bool {
 		if (initialized) return true;
 
@@ -92,14 +109,14 @@ class G2 {
 			return false;
 		}
 
-		bootLog("G2.init: SDL_CreateWindow");
+		bootLog("G2.init: SDL_CreateWindow (TV)");
 		window = SDL.createWindow(title, SDL.WINDOWPOS_CENTERED, SDL.WINDOWPOS_CENTERED, width, height, SDL.WINDOW_SHOWN);
 		if (window == null) {
 			bootLog("G2: could not create window: " + lastError());
 			return false;
 		}
 
-		bootLog("G2.init: SDL_CreateRenderer");
+		bootLog("G2.init: SDL_CreateRenderer (TV)");
 		renderer = SDL.createRenderer(window, -1, SDL.RENDERER_ACCELERATED | SDL.RENDERER_PRESENTVSYNC);
 		if (renderer == null)
 			renderer = SDL.createRenderer(window, -1, 0);
@@ -110,6 +127,23 @@ class G2 {
 
 		SDL.renderSetLogicalSize(renderer, width, height);
 		SDL.setRenderDrawBlendMode(renderer, SDL.BLENDMODE_BLEND);
+
+		// Second window for the GamePad screen.
+		bootLog("G2.init: SDL_CreateWindow (GamePad)");
+		drcWindow = SDL.createWindow("GamePad", SDL.WINDOWPOS_CENTERED, SDL.WINDOWPOS_CENTERED,
+			DRC_WIDTH, DRC_HEIGHT, SDL.WINDOW_WIIU_GAMEPAD_ONLY);
+		if (drcWindow != null) {
+			drcRenderer = SDL.createRenderer(drcWindow, -1, SDL.RENDERER_ACCELERATED | SDL.RENDERER_PRESENTVSYNC);
+			if (drcRenderer == null)
+				drcRenderer = SDL.createRenderer(drcWindow, -1, 0);
+			if (drcRenderer != null) {
+				SDL.renderSetLogicalSize(drcRenderer, DRC_WIDTH, DRC_HEIGHT);
+				SDL.setRenderDrawBlendMode(drcRenderer, SDL.BLENDMODE_BLEND);
+			}
+		}
+		if (drcRenderer == null)
+			bootLog("G2.init: GamePad renderer unavailable, using TV only");
+
 		SDL.showCursor(0);
 
 		#if sdl_image
@@ -122,9 +156,6 @@ class G2 {
 		wiiu.Storage.romfsInit();
 		#end
 
-		createWhiteTexture();
-		createFontTexture();
-
 		bootLog("G2.init: done");
 
 		initialized = true;
@@ -134,20 +165,36 @@ class G2 {
 	static function lastError():String
 		return untyped __cpp__('::String(SDL_GetError())');
 
-	static function createWhiteTexture():Void {
+	static function whiteTexture():Pointer<SDL_Texture> {
+		final onDrc = targetIndex() == 1;
+		if (onDrc ? whiteTextureDRC != null : whiteTextureTV != null)
+			return onDrc ? whiteTextureDRC : whiteTextureTV;
+
+		final target = onDrc ? drcRenderer : renderer;
 		final pixels = haxe.io.Bytes.alloc(4);
 		pixels.set(0, 0xFF);
 		pixels.set(1, 0xFF);
 		pixels.set(2, 0xFF);
 		pixels.set(3, 0xFF);
-		whiteTexture = SDL.createTexture(renderer, SDL.PIXELFORMAT_ARGB8888, SDL.TEXTUREACCESS_STATIC, 1, 1);
-		if (whiteTexture != null) {
-			SDLUtil.updateTexture(whiteTexture, pixels.getData(), 4);
-			SDL.setTextureBlendMode(whiteTexture, SDL.BLENDMODE_BLEND);
+		final texture = SDL.createTexture(target, SDL.PIXELFORMAT_ARGB8888, SDL.TEXTUREACCESS_STATIC, 1, 1);
+		if (texture != null) {
+			SDLUtil.updateTexture(texture, pixels.getData(), 4);
+			SDL.setTextureBlendMode(texture, SDL.BLENDMODE_BLEND);
 		}
+		if (onDrc) whiteTextureDRC = texture; else whiteTextureTV = texture;
+		return texture;
 	}
 
-	static function createFontTexture():Void {
+	static function fontTexture():Pointer<SDL_Texture> {
+		final onDrc = targetIndex() == 1;
+		if (onDrc ? fontTextureDRC != null : fontTextureTV != null)
+			return onDrc ? fontTextureDRC : fontTextureTV;
+		final texture = buildFontTexture(onDrc ? drcRenderer : renderer);
+		if (onDrc) fontTextureDRC = texture; else fontTextureTV = texture;
+		return texture;
+	}
+
+	static function buildFontTexture(target:Pointer<SDL_Renderer>):Pointer<SDL_Texture> {
 		final size = 128;
 		final data = Font8x8.DATA;
 		final pixels = haxe.io.Bytes.alloc(size * size * 4);
@@ -166,24 +213,29 @@ class G2 {
 				}
 			}
 		}
-		fontTexture = SDL.createTexture(renderer, SDL.PIXELFORMAT_ARGB8888, SDL.TEXTUREACCESS_STATIC, size, size);
-		if (fontTexture != null) {
-			SDLUtil.updateTexture(fontTexture, pixels.getData(), size * 4);
-			SDL.setTextureBlendMode(fontTexture, SDL.BLENDMODE_BLEND);
+		final texture = SDL.createTexture(target, SDL.PIXELFORMAT_ARGB8888, SDL.TEXTUREACCESS_STATIC, size, size);
+		if (texture != null) {
+			SDLUtil.updateTexture(texture, pixels.getData(), size * 4);
+			SDL.setTextureBlendMode(texture, SDL.BLENDMODE_BLEND);
 		}
+		return texture;
 	}
 
 	public static function shutdown():Void {
 		if (!initialized) return;
 		caches.clear();
-		if (fontTexture != null) { SDL.destroyTexture(fontTexture); fontTexture = null; }
-		if (whiteTexture != null) { SDL.destroyTexture(whiteTexture); whiteTexture = null; }
+		if (whiteTextureTV != null) { SDL.destroyTexture(whiteTextureTV); whiteTextureTV = null; }
+		if (whiteTextureDRC != null) { SDL.destroyTexture(whiteTextureDRC); whiteTextureDRC = null; }
+		if (fontTextureTV != null) { SDL.destroyTexture(fontTextureTV); fontTextureTV = null; }
+		if (fontTextureDRC != null) { SDL.destroyTexture(fontTextureDRC); fontTextureDRC = null; }
 		#if sdl_image
 		SDL_image.quit();
 		#end
 		#if romfs
 		wiiu.Storage.romfsExit();
 		#end
+		if (drcRenderer != null) { SDL.destroyRenderer(drcRenderer); drcRenderer = null; }
+		if (drcWindow != null) { SDL.destroyWindow(drcWindow); drcWindow = null; }
 		if (renderer != null) { SDL.destroyRenderer(renderer); renderer = null; }
 		if (window != null) { SDL.destroyWindow(window); window = null; }
 		SDL.quit();
@@ -250,12 +302,18 @@ class G2 {
 	// =====================================================================
 
 	public static function beginFrame():Void {
+		bottom = false;
 		SDL.setRenderDrawColor(renderer, clearColor.red, clearColor.green, clearColor.blue, clearColor.alpha);
 		SDL.renderClear(renderer);
+		if (drcRenderer != null) {
+			SDL.setRenderDrawColor(drcRenderer, clearColor.red, clearColor.green, clearColor.blue, clearColor.alpha);
+			SDL.renderClear(drcRenderer);
+		}
 	}
 
 	public static function endFrame():Void {
 		SDL.renderPresent(renderer);
+		if (drcRenderer != null) SDL.renderPresent(drcRenderer);
 		frameCount++;
 	}
 
@@ -277,7 +335,7 @@ class G2 {
 	// =====================================================================
 
 	/** Loads an image (PNG/JPG with -D sdl_image, BMP otherwise) as a texture. */
-	public static function loadTexture(path:String):Pointer<SDL_Texture> {
+	public static function loadTexture(path:String, ?forBottom:Bool = false):Pointer<SDL_Texture> {
 		path = resolveAsset(path);
 		var surface:Pointer<sdl.SDL_Surface> = null;
 		#if sdl_image
@@ -289,7 +347,8 @@ class G2 {
 			trace("G2: could not load image \"" + path + "\": " + lastError());
 			return null;
 		}
-		final texture = SDL.createTextureFromSurface(renderer, surface);
+		final target = forBottom && drcRenderer != null ? drcRenderer : renderer;
+		final texture = SDL.createTextureFromSurface(target, surface);
 		SDL.freeSurface(surface);
 		if (texture == null) {
 			trace("G2: could not create texture for \"" + path + "\": " + lastError());
@@ -301,48 +360,50 @@ class G2 {
 
 	public static inline function drawTexture(texture:Pointer<SDL_Texture>, x:Float, y:Float, w:Float, h:Float):Void {
 		if (texture == null) return;
-		SDLUtil.copy(renderer, texture, Std.int(screenX(x)), Std.int(screenY(y)), Std.int(w * cameraZoom), Std.int(h * cameraZoom));
+		SDLUtil.copy(activeRenderer(), texture, Std.int(screenX(x)), Std.int(screenY(y)), Std.int(w * cameraZoom), Std.int(h * cameraZoom));
 	}
 
 	public static inline function drawTexturePart(texture:Pointer<SDL_Texture>,
 		srcX:Int, srcY:Int, srcW:Int, srcH:Int,
 		x:Float, y:Float, w:Float, h:Float, angle:Float = 0, flip:Int = 0):Void {
 		if (texture == null) return;
-		SDLUtil.copyEx(renderer, texture,
+		SDLUtil.copyEx(activeRenderer(), texture,
 			srcX, srcY, srcW, srcH,
 			Std.int(screenX(x)), Std.int(screenY(y)), Std.int(w * cameraZoom), Std.int(h * cameraZoom),
 			angle, flip);
 	}
 
-	/** Draws a solid rectangle. */
+	/** Draws a solid rectangle on the current target. */
 	public static function drawRect(x:Float, y:Float, w:Float, h:Float, color:G2Color, alpha:Float = 1, angle:Float = 0):Void {
-		if (whiteTexture == null || w == 0 || h == 0) return;
+		final texture = whiteTexture();
+		if (texture == null || w == 0 || h == 0) return;
 		final a = Std.int(G2Math.clamp(alpha * (color.alpha / 255.0), 0, 1) * 255);
-		SDL.setTextureColorMod(whiteTexture, color.red, color.green, color.blue);
-		SDL.setTextureAlphaMod(whiteTexture, a);
-		SDLUtil.copyEx(renderer, whiteTexture, 0, 0, 1, 1,
+		SDL.setTextureColorMod(texture, color.red, color.green, color.blue);
+		SDL.setTextureAlphaMod(texture, a);
+		SDLUtil.copyEx(activeRenderer(), texture, 0, 0, 1, 1,
 			Std.int(screenX(x)), Std.int(screenY(y)), Std.int(w * cameraZoom), Std.int(h * cameraZoom), angle, 0);
 	}
 
 	/** Draws a solid rectangle outline. */
 	public static function drawRectOutline(x:Float, y:Float, w:Float, h:Float, color:G2Color, alpha:Float = 1):Void {
-		SDL.setRenderDrawColor(renderer, color.red, color.green, color.blue,
+		SDL.setRenderDrawColor(activeRenderer(), color.red, color.green, color.blue,
 			Std.int(G2Math.clamp(alpha * (color.alpha / 255.0), 0, 1) * 255));
-		SDLUtil.drawRect(renderer, Std.int(screenX(x)), Std.int(screenY(y)), Std.int(w * cameraZoom), Std.int(h * cameraZoom));
+		SDLUtil.drawRect(activeRenderer(), Std.int(screenX(x)), Std.int(screenY(y)), Std.int(w * cameraZoom), Std.int(h * cameraZoom));
 	}
 
 	public static function drawLine(x1:Float, y1:Float, x2:Float, y2:Float, color:G2Color, alpha:Float = 1):Void {
-		SDL.setRenderDrawColor(renderer, color.red, color.green, color.blue,
+		SDL.setRenderDrawColor(activeRenderer(), color.red, color.green, color.blue,
 			Std.int(G2Math.clamp(alpha * (color.alpha / 255.0), 0, 1) * 255));
-		SDLUtil.drawLine(renderer, Std.int(screenX(x1)), Std.int(screenY(y1)), Std.int(screenX(x2)), Std.int(screenY(y2)));
+		SDLUtil.drawLine(activeRenderer(), Std.int(screenX(x1)), Std.int(screenY(y1)), Std.int(screenX(x2)), Std.int(screenY(y2)));
 	}
 
 	/** Draws text with the built-in 8x8 font. Returns the drawn width. */
 	public static function drawText(text:String, x:Float, y:Float, color:G2Color, alpha:Float = 1, scaleX:Float = 1, scaleY:Float = 1):Float {
-		if (fontTexture == null || text == null || text.length == 0) return 0;
+		final texture = fontTexture();
+		if (texture == null || text == null || text.length == 0) return 0;
 		final a = Std.int(G2Math.clamp(alpha * (color.alpha / 255.0), 0, 1) * 255);
-		SDL.setTextureColorMod(fontTexture, color.red, color.green, color.blue);
-		SDL.setTextureAlphaMod(fontTexture, a);
+		SDL.setTextureColorMod(texture, color.red, color.green, color.blue);
+		SDL.setTextureAlphaMod(texture, a);
 
 		var cx = x;
 		var cy = y;
@@ -356,7 +417,7 @@ class G2 {
 			}
 			final gx = (c % 16) * 8;
 			final gy = Std.int(c / 16) * 8;
-			SDLUtil.copyEx(renderer, fontTexture, gx, gy, 8, 8,
+			SDLUtil.copyEx(activeRenderer(), texture, gx, gy, 8, 8,
 				Std.int(screenX(cx)), Std.int(screenY(cy)), Std.int(8 * scaleX * cameraZoom), Std.int(8 * scaleY * cameraZoom), 0, 0);
 			cx += 8 * scaleX;
 			if (cx > maxX) maxX = cx;
@@ -380,7 +441,7 @@ class G2 {
 	}
 
 	// =====================================================================
-	//  State helpers (citro.CitroG equivalent)
+	//  State helpers
 	// =====================================================================
 
 	public static function switchState(next:G2State):Void {

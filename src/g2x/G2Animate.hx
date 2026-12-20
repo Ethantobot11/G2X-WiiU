@@ -301,6 +301,7 @@ class G2Animate extends G2Object {
             atlasSprite.scale.y = scale.y;
             atlasSprite.alpha = alpha;
             atlasSprite.color = color;
+            atlasSprite.bottom = bottom;
             atlasSprite.setSourceRect(frm.srcX, frm.srcY, frm.srcWidth, frm.srcHeight);
             
             return atlasSprite.update();

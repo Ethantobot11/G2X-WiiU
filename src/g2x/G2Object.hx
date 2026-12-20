@@ -148,9 +148,12 @@ class G2Object {
 	public function update():Bool {
 		if (isDestroyed) return false;
 
-		x += acceleration.x;
-		y += acceleration.y;
-		angle += acceleration.angle;
+		G2.bottom = bottom;
+		if (acceleration != null) {
+			x += acceleration.x;
+			y += acceleration.y;
+			angle += acceleration.angle;
+		}
 		return isOnScreen() || isDestroyed;
 	};
 

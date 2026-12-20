@@ -20,6 +20,8 @@ extern class SDL {
 
 	public static inline var WINDOWPOS_CENTERED:Int = 0x2FFF0000;
 	public static inline var WINDOW_SHOWN:UInt32 = 0x00000004;
+	public static inline var WINDOW_WIIU_GAMEPAD_ONLY:UInt32 = 0x01000000;
+	public static inline var WINDOW_WIIU_TV_ONLY:UInt32 = 0x02000000;
 
 	public static inline var RENDERER_ACCELERATED:UInt32 = 0x00000002;
 	public static inline var RENDERER_PRESENTVSYNC:UInt32 = 0x00000004;
