@@ -7,7 +7,14 @@
  *
  * Note: the wut console uses OSScreen, which must NOT be mixed with
  * WHBGfxInit/GX2 - that combination hangs in WHBLogConsoleInit.
+ *
+ * The pthread tests replicate the primitives hxcpp's static constructors
+ * use (TLS keys and recursive mutexes), in a pure wut app.
  */
+#include <stdio.h>
+#include <stdlib.h>
+#include <pthread.h>
+
 #include <whb/log.h>
 #include <whb/log_udp.h>
 #include <whb/proc.h>
@@ -23,6 +30,28 @@ int main(int argc, char **argv)
    WHBLogPrint("ProbeU: WHBLogConsoleInit done");
    WHBLogConsoleDraw();
    WHBLogPrint("ProbeU: first draw done");
+
+   pthread_key_t key;
+   int rc = pthread_key_create(&key, NULL);
+   WHBLogPrintf("ProbeU: pthread_key_create -> %d", rc);
+
+   pthread_mutexattr_t mta;
+   rc = pthread_mutexattr_init(&mta);
+   WHBLogPrintf("ProbeU: pthread_mutexattr_init -> %d", rc);
+   rc = pthread_mutexattr_settype(&mta, PTHREAD_MUTEX_RECURSIVE);
+   WHBLogPrintf("ProbeU: pthread_mutexattr_settype -> %d", rc);
+   pthread_mutex_t *m = (pthread_mutex_t *)malloc(sizeof(pthread_mutex_t));
+   rc = pthread_mutex_init(m, &mta);
+   WHBLogPrintf("ProbeU: pthread_mutex_init -> %d", rc);
+   rc = pthread_mutex_lock(m);
+   WHBLogPrintf("ProbeU: pthread_mutex_lock -> %d", rc);
+   rc = pthread_mutex_unlock(m);
+   WHBLogPrintf("ProbeU: pthread_mutex_unlock -> %d", rc);
+
+   void *p = malloc(8 * 1024 * 1024);
+   WHBLogPrintf("ProbeU: malloc 8MB -> %p", p);
+
+   WHBLogConsoleDraw();
 
    while (WHBProcIsRunning())
    {
