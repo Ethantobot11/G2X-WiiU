@@ -248,12 +248,35 @@ class G2 {
 
 	static var bootLogFile:sys.io.FileOutput;
 
-	/** Writes to stdout and to G2X_boot.log on the SD card (for crash reports). */
+	/** Messages logged since startup, shown by `drawBootScreen`. */
+	public static var bootMessages:Array<String> = [];
+
+	/** Show a diagnostic screen during boot. */
+	public static var showBootScreen:Bool = true;
+
+	/** Creates a directory (and its parents) if needed. */
+	public static function ensureDir(path:String):Bool {
+		if (path == null || path == "") return false;
+		try {
+			if (sys.FileSystem.exists(path)) return true;
+			final parent = haxe.io.Path.directory(path);
+			if (parent != null && parent != "" && parent != path) ensureDir(parent);
+			sys.FileSystem.createDirectory(path);
+			return true;
+		} catch (e:Dynamic) {
+			return false;
+		}
+	}
+
+	/** Writes to stdout and to DELTASHIT/Logs/G2X_boot.log on the SD card. */
 	public static function bootLog(message:String):Void {
 		trace(message);
+		bootMessages.push(message);
 		try {
 			if (bootLogFile == null) {
-				final path = "fs:/vol/external01/G2X_boot.log";
+				final dir = "fs:/vol/external01/DELTASHIT/Logs";
+				ensureDir(dir);
+				final path = dir + "/G2X_boot.log";
 				bootLogFile = sys.FileSystem.exists(path) ?
 					sys.io.File.append(path, false) : sys.io.File.write(path, false);
 				bootLogFile.writeString("=== G2X boot " + Date.now().toString() + " ===\n");
@@ -261,6 +284,30 @@ class G2 {
 			bootLogFile.writeString(message + "\n");
 			bootLogFile.flush();
 		} catch (e:Dynamic) {}
+	}
+
+	/** Draws the boot messages on the TV so boot progress is visible on hardware. */
+	public static function drawBootScreen(?extra:Array<String>):Void {
+		if (renderer == null) return;
+		bottom = false;
+		beginFrame();
+		drawRect(0, 0, width, height, 0xFF101018);
+		var y = 30.0;
+		drawText("G2X boot", 30, y, 0xFFFFFFFF, 1, 3, 3);
+		y += 44;
+		for (message in bootMessages) {
+			drawText(message, 30, y, 0xFF9AD0FF, 1, 1.5, 1.5);
+			y += 18;
+		}
+		if (extra != null) {
+			for (message in extra) {
+				drawText(message, 30, y, 0xFFFFD700, 1, 1.5, 1.5);
+				y += 18;
+			}
+		}
+		drawText('TV ${width}x${height}  GamePad: ' + (drcRenderer != null ? "yes" : "no"),
+			30, height - 40, 0xFF808080, 1, 1.5, 1.5);
+		endFrame();
 	}
 
 	/** Places where game assets may live, in lookup order. */

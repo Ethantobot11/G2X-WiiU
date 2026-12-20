@@ -13,13 +13,12 @@ enum G2SaveStatus {
 class G2Save {
 	public var status(default, null):G2SaveStatus;
 	public var data:Dynamic = {};
-	private var savePath:String = "fs:/vol/external01/DELTASHIT/save.json";
+	private var savePath:String = "fs:/vol/external01/DELTASHIT/Saves/save.json";
 
 	public function new(files:Int = 16, dirs:Int = 1) {
 		try {
 			final dir = haxe.io.Path.directory(savePath);
-			if (dir != null && dir != "" && !FileSystem.exists(dir))
-				FileSystem.createDirectory(dir);
+			if (dir != null && dir != "") G2.ensureDir(dir);
 
 			if (FileSystem.exists(savePath)) {
 				var content = File.getContent(savePath);

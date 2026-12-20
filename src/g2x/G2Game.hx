@@ -24,9 +24,11 @@ class G2Game {
 		if (initial == null) return;
 		if (!G2.init()) return;
 
+		if (G2.showBootScreen) G2.drawBootScreen();
 		G2.bootLog("G2Game.start: creating state " + Type.getClassName(Type.getClass(initial)));
 		(G2.state = initial).create();
 		G2.bootLog("G2Game.start: state created");
+		if (G2.showBootScreen) G2.drawBootScreen(["state created - starting loop"]);
 
 		run(
 			function(delta) {
