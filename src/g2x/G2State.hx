@@ -19,7 +19,8 @@ class G2State {
      * Updates and draws every member (called by G2Game after update).
      */
     public function draw():Void {
-        for (member in members) {
+        // Snapshot: members can be removed (or added) by update().
+        for (member in members.copy()) {
             if (member == null) continue;
             if (member.isDestroyed) {
                 members.remove(member);

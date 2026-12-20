@@ -45,23 +45,31 @@ class G2Timer {
 		}
 
 		final osTime:Int = Std.int(Time.millis());
-		for (timer in timers) {
+		// Snapshot: callbacks may add or remove timers, and mutating the
+		// array while iterating it can loop forever.
+		final snapshot = timers.copy();
+		for (timer in snapshot) {
+			if (timers.indexOf(timer) < 0) {
+				continue;
+			}
 			if (timer.ranInState == (G2.substate != null)) {
 				continue;
 			}
 
 			if (osTime >= timer.osTime + timer.targetTime) {
-				timer.onComplete();
 				timer.osTime += timer.targetTime;
 
+				// Remove before the callback, so a timer it creates is not
+				// processed in this same frame.
 				if (timer.loopsLeft != -1) {
 					if (timer.loopsLeft < 1) {
 						timers.remove(timer);
-						continue;
+					} else {
+						timer.loopsLeft--;
 					}
-
-					timer.loopsLeft--;
 				}
+
+				timer.onComplete();
 			}
 		}
 	}

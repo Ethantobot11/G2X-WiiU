@@ -276,7 +276,14 @@ class G2Tween {
 	}
 
 	public static function update() {
-		for (spr in cta) {
+		// Iterate a snapshot: onComplete callbacks may add or remove tweens,
+		// and mutating the array while iterating it can loop forever (a
+		// completed tween spawning its successor, which completes at once...).
+		final snapshot = cta.copy();
+		for (spr in snapshot) {
+			if (cta.indexOf(spr) < 0) {
+				continue;
+			}
 			if (spr.state == (G2.substate != null)) {
 				continue;
 			}
@@ -304,10 +311,12 @@ class G2Tween {
 			}
 
 			if (progress >= 1) {
+				// Remove before the callback so a tween it creates starts on
+				// the next frame instead of being processed right now.
+				cta.remove(spr);
 				if (spr.options.onComplete != null) {
 					spr.options.onComplete();
 				}
-				cta.remove(spr);
 			}
 		}
 	}
@@ -317,7 +326,7 @@ class G2Tween {
 	 * @param object Object to cancel tweens.
 	 */
 	public static function cancelTweensFrom(object:Dynamic) {
-		for (s in cta) {
+		for (s in cta.copy()) {
 			if (s.variable == object) {
 				cta.remove(s);
 			}

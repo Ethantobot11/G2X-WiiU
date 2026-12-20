@@ -13,6 +13,8 @@ class G2Input {
 	public static var touchX(default, null):Int = 0;
 	public static var touchY(default, null):Int = 0;
 	public static var touched(default, null):Bool = false;
+	/** True only on the frame the finger goes down (a real "click"). */
+	public static var touchDown(default, null):Bool = false;
 
 	public static var leftStickX(default, null):Float = 0;
 	public static var leftStickY(default, null):Float = 0;
@@ -28,7 +30,9 @@ class G2Input {
 		rightStickX = Input.rightStickX();
 		rightStickY = Input.rightStickY();
 
-		touched = Input.touchPressed();
+		final nowTouched = Input.touchPressed();
+		touchDown = nowTouched && !touched;
+		touched = nowTouched;
 		if (touched) {
 			// Calibrated touch is in GamePad screen pixels (854x480); map it
 			// to the logical screen space the game draws in.
@@ -72,7 +76,9 @@ class G2Input {
 		if ((src & (G2Button.ZR : Int)) != 0) mask |= G2Key.ZR;
 		if ((src & (G2Button.PLUS : Int)) != 0) mask |= G2Key.START;
 		if ((src & (G2Button.MINUS : Int)) != 0) mask |= G2Key.SELECT;
-		if (touched) mask |= G2Key.TOUCH;
+		// Holding the finger counts as "held"; only the frame it goes down
+		// counts as "pressed" so buttons activate on a click, not on hover.
+		if (pressedOnly ? touchDown : touched) mask |= G2Key.TOUCH;
 		if (!pressedOnly) {
 			// The left stick also acts as the D-pad so games written for
 			// UP/DOWN/LEFT/RIGHT (like the 3DS circle pad) work unchanged.
