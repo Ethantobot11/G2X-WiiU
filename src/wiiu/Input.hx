@@ -21,7 +21,6 @@ static void g2x_input_init()
 	VPADInit();
 	WPADInit();
 	KPADInit();
-	KPADEnableDPD((WPADChan)0);
 }
 
 static void g2x_input_update()
