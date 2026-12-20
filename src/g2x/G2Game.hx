@@ -17,11 +17,31 @@ class G2Game {
 		if (initial == null) return;
 		if (!G2.init()) return;
 
-		ProcUI.init();
-		Input.init();
-
 		(G2.state = initial).create();
 
+		run(
+			function(delta) {
+				if (G2.state != null) G2.state.update(delta);
+				if (G2.substate != null) G2.substate.update(delta);
+			},
+			function() {
+				if (G2.state != null) G2.state.draw();
+				if (G2.substate != null) G2.substate.draw();
+				if (G2.globalOverlay != null && !G2.globalOverlay.isDestroyed) G2.globalOverlay.update();
+				if (G2.globalOverlay2 != null && !G2.globalOverlay2.isDestroyed) G2.globalOverlay2.update();
+			}
+		);
+	}
+
+	/**
+	   Generic Wii U main loop: initializes G2/ProcUI/input if needed, then
+	   calls `update(delta)` and `draw()` every foreground frame.
+	**/
+	public static function run(?update:Int->Void, ?draw:Void->Void):Void {
+		if (!G2.init()) return;
+
+		ProcUI.init();
+		Input.init();
 		var last = Time.millis();
 		var fpsTime = 0.0;
 		var fpsFrames = 0;
@@ -55,14 +75,10 @@ class G2Game {
 			G2Timer.update();
 			G2Tween.update();
 
-			if (G2.state != null) G2.state.update(delta);
-			if (G2.substate != null) G2.substate.update(delta);
+			if (update != null) update(delta);
 
 			G2.beginFrame();
-			if (G2.state != null) G2.state.draw();
-			if (G2.substate != null) G2.substate.draw();
-			if (G2.globalOverlay != null && !G2.globalOverlay.isDestroyed) G2.globalOverlay.update();
-			if (G2.globalOverlay2 != null && !G2.globalOverlay2.isDestroyed) G2.globalOverlay2.update();
+			if (draw != null) draw();
 			G2.endFrame();
 
 			fpsFrames++;

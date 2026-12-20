@@ -49,7 +49,7 @@ class G2Text extends G2Object {
 			case RIGHT: drawX += G2.width - width;
 			default:
 		}
-		G2.drawText(text, drawX, y, color, alpha, textScale * scale.x);
+		G2.drawText(text, drawX, y, color, alpha, textScale * scale.x, textScale * scale.y);
 		return true;
 	}
 }

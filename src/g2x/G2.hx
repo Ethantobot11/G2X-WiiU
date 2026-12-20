@@ -270,7 +270,7 @@ class G2 {
 	}
 
 	/** Draws text with the built-in 8x8 font. Returns the drawn width. */
-	public static function drawText(text:String, x:Float, y:Float, color:G2Color, alpha:Float = 1, scale:Float = 1):Float {
+	public static function drawText(text:String, x:Float, y:Float, color:G2Color, alpha:Float = 1, scaleX:Float = 1, scaleY:Float = 1):Float {
 		if (fontTexture == null || text == null || text.length == 0) return 0;
 		final a = Std.int(G2Math.clamp(alpha * (color.alpha / 255.0), 0, 1) * 255);
 		SDL.setTextureColorMod(fontTexture, color.red, color.green, color.blue);
@@ -283,14 +283,14 @@ class G2 {
 			final c = text.charCodeAt(i);
 			if (c == 10) { // \n
 				cx = x;
-				cy += 8 * scale;
+				cy += 8 * scaleY;
 				continue;
 			}
 			final gx = (c % 16) * 8;
 			final gy = Std.int(c / 16) * 8;
 			SDLUtil.copyEx(renderer, fontTexture, gx, gy, 8, 8,
-				Std.int(screenX(cx)), Std.int(screenY(cy)), Std.int(8 * scale * cameraZoom), Std.int(8 * scale * cameraZoom), 0, 0);
-			cx += 8 * scale;
+				Std.int(screenX(cx)), Std.int(screenY(cy)), Std.int(8 * scaleX * cameraZoom), Std.int(8 * scaleY * cameraZoom), 0, 0);
+			cx += 8 * scaleX;
 			if (cx > maxX) maxX = cx;
 		}
 		return maxX - x;
