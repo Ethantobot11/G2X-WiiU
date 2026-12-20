@@ -69,6 +69,7 @@ class G2Sound {
 		initAudio();
 		if (chunk != null || music != null) return;
 
+		path = G2.resolveAsset(path);
 		isMusic = isMusicPath(path);
 		if (isMusic) {
 			music = SDL_mixer.loadMUS(path);

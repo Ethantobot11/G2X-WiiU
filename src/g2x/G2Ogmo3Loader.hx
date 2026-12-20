@@ -23,7 +23,7 @@ class G2Ogmo3Loader {
             trace("[G2Ogmo3Loader] Checking project path: " + projectDataPath);
             if (FileSystem.exists(projectDataPath)) {
                 trace("[G2Ogmo3Loader] Reading project file...");
-                rawProjectText = File.getContent(projectDataPath);
+                rawProjectText = File.getContent(G2.resolveAsset(projectDataPath));
                 trace("[G2Ogmo3Loader] Project file read successfully. Length: " + rawProjectText.length);
             } else {
                 trace("Warning: Project file does not exist at: " + projectDataPath);
@@ -32,7 +32,7 @@ class G2Ogmo3Loader {
             trace("[G2Ogmo3Loader] Checking level path: " + levelDataPath);
             if (FileSystem.exists(levelDataPath)) {
                 trace("[G2Ogmo3Loader] Reading level file...");
-                rawLevelText = File.getContent(levelDataPath);
+                rawLevelText = File.getContent(G2.resolveAsset(levelDataPath));
                 trace("[G2Ogmo3Loader] Level file read successfully. Length: " + rawLevelText.length);
             } else {
                 trace("Warning: Level file does not exist at: " + levelDataPath);

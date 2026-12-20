@@ -21,7 +21,9 @@ class G2Game {
 		if (initial == null) return;
 		if (!G2.init()) return;
 
+		G2.bootLog("G2Game.start: creating state " + Type.getClassName(Type.getClass(initial)));
 		(G2.state = initial).create();
+		G2.bootLog("G2Game.start: state created");
 
 		run(
 			function(delta) {
@@ -44,14 +46,22 @@ class G2Game {
 	public static function run(?update:Int->Void, ?draw:Void->Void):Void {
 		if (!G2.init()) return;
 
+		G2.bootLog("G2Game.run: ProcUIInit");
 		ProcUI.init();
+		G2.bootLog("G2Game.run: Input init");
 		Input.init();
+		G2.bootLog("G2Game.run: loop start");
 		var last = Time.millis();
 		var fpsTime = 0.0;
 		var fpsFrames = 0;
+		var lastStatus = -1;
 
 		while (true) {
 			final status = ProcUI.processMessages(true);
+			if (status != lastStatus) {
+				G2.bootLog("ProcUI status " + status);
+				lastStatus = status;
+			}
 
 			if (status == ProcUI.STATUS_EXITING) break;
 

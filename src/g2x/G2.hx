@@ -11,6 +11,8 @@ import sdl.SDL_Texture;
 import sdl.SDL_Window;
 import g2x.font.Font8x8;
 
+using StringTools;
+
 /**
    G2 is the core of G2X.
 
@@ -84,22 +86,25 @@ class G2 {
 		width = w == null ? TV_WIDTH : w;
 		height = h == null ? TV_HEIGHT : h;
 
+		bootLog("G2.init: SDL_Init");
 		if (SDL.init(SDL.INIT_VIDEO | SDL.INIT_TIMER | SDL.INIT_EVENTS) != 0) {
-			trace("G2: SDL_Init failed: " + lastError());
+			bootLog("G2: SDL_Init failed: " + lastError());
 			return false;
 		}
 
+		bootLog("G2.init: SDL_CreateWindow");
 		window = SDL.createWindow(title, SDL.WINDOWPOS_CENTERED, SDL.WINDOWPOS_CENTERED, width, height, SDL.WINDOW_SHOWN);
 		if (window == null) {
-			trace("G2: could not create window: " + lastError());
+			bootLog("G2: could not create window: " + lastError());
 			return false;
 		}
 
+		bootLog("G2.init: SDL_CreateRenderer");
 		renderer = SDL.createRenderer(window, -1, SDL.RENDERER_ACCELERATED | SDL.RENDERER_PRESENTVSYNC);
 		if (renderer == null)
 			renderer = SDL.createRenderer(window, -1, 0);
 		if (renderer == null) {
-			trace("G2: could not create renderer: " + lastError());
+			bootLog("G2: could not create renderer: " + lastError());
 			return false;
 		}
 
@@ -108,15 +113,19 @@ class G2 {
 		SDL.showCursor(0);
 
 		#if sdl_image
+		bootLog("G2.init: IMG_Init");
 		SDL_image.init(SDL_image.INIT_PNG | SDL_image.INIT_JPG);
 		#end
 
 		#if romfs
+		bootLog("G2.init: romfsInit");
 		wiiu.Storage.romfsInit();
 		#end
 
 		createWhiteTexture();
 		createFontTexture();
+
+		bootLog("G2.init: done");
 
 		initialized = true;
 		return true;
@@ -182,6 +191,61 @@ class G2 {
 	}
 
 	// =====================================================================
+	//  Boot log & asset paths
+	// =====================================================================
+
+	static var bootLogFile:sys.io.FileOutput;
+
+	/** Writes to stdout and to G2X_boot.log on the SD card (for crash reports). */
+	public static function bootLog(message:String):Void {
+		trace(message);
+		try {
+			if (bootLogFile == null) {
+				final path = "fs:/vol/external01/G2X_boot.log";
+				bootLogFile = sys.FileSystem.exists(path) ?
+					sys.io.File.append(path, false) : sys.io.File.write(path, false);
+				bootLogFile.writeString("=== G2X boot " + Date.now().toString() + " ===\n");
+			}
+			bootLogFile.writeString(message + "\n");
+			bootLogFile.flush();
+		} catch (e:Dynamic) {}
+	}
+
+	/** Places where game assets may live, in lookup order. */
+	public static var contentRoots:Array<String> = [
+		"fs:/vol/content/",
+		"romfs:/",
+		"fs:/vol/external01/",
+		"fs:/vol/external01/DELTASHIT/"
+	];
+
+	/**
+	   Resolves an asset path against the WUHB content, romfs and the SD card,
+	   so games find their files whichever way the app was launched.
+	**/
+	public static function resolveAsset(path:String):String {
+		if (path == null || path == "") return path;
+		try {
+			if (sys.FileSystem.exists(path)) return path;
+
+			var rest = path;
+			for (prefix in ["fs:/vol/content/", "romfs:/", "fs:/vol/external01/"]) {
+				if (rest.startsWith(prefix)) {
+					rest = rest.substr(prefix.length);
+					break;
+				}
+			}
+			if (rest == path) return path;
+
+			for (root in contentRoots) {
+				final candidate = root + rest;
+				if (sys.FileSystem.exists(candidate)) return candidate;
+			}
+		} catch (e:Dynamic) {}
+		return path;
+	}
+
+	// =====================================================================
 	//  Frame
 	// =====================================================================
 
@@ -214,6 +278,7 @@ class G2 {
 
 	/** Loads an image (PNG/JPG with -D sdl_image, BMP otherwise) as a texture. */
 	public static function loadTexture(path:String):Pointer<SDL_Texture> {
+		path = resolveAsset(path);
 		var surface:Pointer<sdl.SDL_Surface> = null;
 		#if sdl_image
 		surface = SDL_image.load(path);

@@ -17,7 +17,7 @@ class G2OgmoLoader {
         var str:String = "";
         #if sys
         if (FileSystem.exists(LevelData)) {
-            str = File.getContent(LevelData);
+            str = File.getContent(G2.resolveAsset(LevelData));
         } else {
             trace("Warning: Ogmo XML file does not exist at: " + LevelData);
         }

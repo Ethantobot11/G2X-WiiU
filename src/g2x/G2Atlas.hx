@@ -16,7 +16,7 @@ class G2Atlas
         frames = new Map();
 
         try {
-            var xmlString = File.getContent(XmlPath);
+            var xmlString = File.getContent(G2.resolveAsset(XmlPath));
             var xml = Parser.parse(xmlString);
             
             for (node in xml.elementsNamed("SubTexture")) {

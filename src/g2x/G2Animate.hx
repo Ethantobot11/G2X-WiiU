@@ -49,7 +49,7 @@ class G2Animate extends G2Object {
         atlasPath = "";
 
         try {
-            final file:String = File.getContent(ceaFile);
+            final file:String = File.getContent(G2.resolveAsset(ceaFile));
             var dir:String = ceaFile.substr(0, ceaFile.lastIndexOf("/"));
             if (dir == "") dir = ".";
 
