@@ -145,7 +145,9 @@ class G2 {
 			if (drcRenderer == null)
 				drcRenderer = SDL.createRenderer(drcWindow, -1, 0);
 			if (drcRenderer != null) {
-				SDL.renderSetLogicalSize(drcRenderer, DRC_WIDTH, DRC_HEIGHT);
+				// Same logical space as the TV so game coordinates mean the
+				// same thing on both screens (the DRC is just scaled up).
+				SDL.renderSetLogicalSize(drcRenderer, width, height);
 				SDL.setRenderDrawBlendMode(drcRenderer, SDL.BLENDMODE_BLEND);
 			}
 		}
@@ -295,6 +297,22 @@ class G2 {
 			bootLogFile.writeString(message + "\n");
 			bootLogFile.flush();
 		} catch (e:Dynamic) {}
+	}
+
+	/** Show the live input state (-D input_debug). */
+	public static inline var inputDebug:Bool = #if input_debug true #else false #end;
+
+	/** Draws raw + mapped input values on the TV. */
+	public static function drawInputDebug():Void {
+		final prev = bottom;
+		bottom = false;
+		final vpad = wiiu.Input.gamepadHold();
+		final vtrig = wiiu.Input.gamepadPressed();
+		drawText('vpad ' + StringTools.hex(vpad, 8) + ' trig ' + StringTools.hex(vtrig, 8), 8, 8, 0xFFFFFFFF, 1, 2, 2);
+		drawText('raw touch ' + (wiiu.Input.touchPressed() ? wiiu.Input.touchX() + ',' + wiiu.Input.touchY() : '-'), 8, 40, 0xFFFFFFFF, 1, 2, 2);
+		drawText('g2 ' + StringTools.hex(G2Input.held, 8) + ' press ' + StringTools.hex(G2Input.pressed, 8), 8, 72, 0xFFFFFFFF, 1, 2, 2);
+		drawText('g2 touch ' + (G2Input.touched ? G2Input.touchX + ',' + G2Input.touchY : '-'), 8, 104, 0xFFFFFFFF, 1, 2, 2);
+		bottom = prev;
 	}
 
 	/** Draws the boot messages on the TV so boot progress is visible on hardware. */

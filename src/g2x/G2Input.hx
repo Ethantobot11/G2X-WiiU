@@ -30,9 +30,10 @@ class G2Input {
 
 		touched = Input.touchPressed();
 		if (touched) {
-			// Touch is reported in GamePad (854x480) space - the citro "bottom" screen.
-			touchX = Input.touchX();
-			touchY = Input.touchY();
+			// VPAD reports touch in raw GamePad pixels (854x480); map it to
+			// the logical screen space the game draws in.
+			touchX = Std.int(Input.touchX() * G2.width / G2.DRC_WIDTH);
+			touchY = Std.int(Input.touchY() * G2.height / G2.DRC_HEIGHT);
 		}
 	}
 

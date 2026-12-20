@@ -51,6 +51,19 @@ int main(int argc, char **argv)
    void *p = malloc(8 * 1024 * 1024);
    WHBLogPrintf("ProbeU: malloc 8MB -> %p", p);
 
+   pthread_cond_t *c = (pthread_cond_t *)malloc(sizeof(pthread_cond_t));
+   rc = pthread_cond_init(c, NULL);
+   WHBLogPrintf("ProbeU: pthread_cond_init -> %d", rc);
+   rc = pthread_cond_signal(c);
+   WHBLogPrintf("ProbeU: pthread_cond_signal -> %d", rc);
+   struct timespec ts;
+   clock_gettime(CLOCK_REALTIME, &ts);
+   ts.tv_sec += 1;
+   pthread_mutex_lock(m);
+   rc = pthread_cond_timedwait(c, m, &ts);
+   WHBLogPrintf("ProbeU: pthread_cond_timedwait -> %d", rc);
+   pthread_mutex_unlock(m);
+
    WHBLogConsoleDraw();
 
    while (WHBProcIsRunning())

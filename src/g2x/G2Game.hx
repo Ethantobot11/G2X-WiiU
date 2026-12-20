@@ -106,6 +106,7 @@ class G2Game {
 
 			G2.beginFrame();
 			if (draw != null) draw();
+			if (G2.inputDebug) G2.drawInputDebug();
 			G2.endFrame();
 
 			fpsFrames++;
