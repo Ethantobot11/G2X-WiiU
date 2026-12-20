@@ -19,6 +19,14 @@ using StringTools;
    GX2 based), the 8x8 built-in font texture and the global game state.
 **/
 @:headerInclude("sdl/SDLUtil.h")
+@:headerCode('
+#ifdef __WIIU__
+#include <whb/log.h>
+static inline void g2x_whb_log(const char *msg) { WHBLogPrint(msg); }
+#else
+static inline void g2x_whb_log(const char *msg) { }
+#endif
+')
 class G2 {
 	public static inline var TV_WIDTH:Int = 1280;
 	public static inline var TV_HEIGHT:Int = 720;
@@ -272,6 +280,9 @@ class G2 {
 	public static function bootLog(message:String):Void {
 		trace(message);
 		bootMessages.push(message);
+		// Also goes to wut's log handlers - if the app was started with UDP
+		// logging, the line is broadcast to 255.255.255.255:4405 as well.
+		try untyped __cpp__('g2x_whb_log({0}.utf8_str())', message) catch (e:Dynamic) {}
 		try {
 			if (bootLogFile == null) {
 				final dir = "fs:/vol/external01/DELTASHIT/Logs";
