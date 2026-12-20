@@ -1,0 +1,16 @@
+# G2X Wii U probe - minimal SDL + SD card test
+-cp src
+-cp ../src
+-main Main
+
+-lib hxcpp
+
+-D wiiu
+-D cafe
+-D HAXEWIIU
+-D sdl
+
+-D HXCPP_STACK_TRACE
+-D HXCPP_STACK_LINE
+
+-cpp build
