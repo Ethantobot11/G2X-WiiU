@@ -316,10 +316,12 @@ class G2 {
 		bottom = false;
 		final vpad = wiiu.Input.gamepadHold();
 		final vtrig = wiiu.Input.gamepadPressed();
-		drawText('vpad ' + StringTools.hex(vpad, 8) + ' trig ' + StringTools.hex(vtrig, 8), 8, 8, 0xFFFFFFFF, 1, 2, 2);
-		drawText('raw touch ' + (wiiu.Input.touchPressed() ? wiiu.Input.touchX() + ',' + wiiu.Input.touchY() : '-'), 8, 40, 0xFFFFFFFF, 1, 2, 2);
-		drawText('g2 ' + StringTools.hex(G2Input.held, 8) + ' press ' + StringTools.hex(G2Input.pressed, 8), 8, 72, 0xFFFFFFFF, 1, 2, 2);
-		drawText('g2 touch ' + (G2Input.touched ? G2Input.touchX + ',' + G2Input.touchY : '-'), 8, 104, 0xFFFFFFFF, 1, 2, 2);
+		drawText('vpad ' + StringTools.hex(vpad, 8) + ' trig ' + StringTools.hex(vtrig, 8), 8, 8, 0xFFFFFFFF, 1, 1, 1);
+		final raw = wiiu.Input.rawTouchX() + ',' + wiiu.Input.rawTouchY();
+		final cal = wiiu.Input.touchPressed() ? wiiu.Input.touchX() + ',' + wiiu.Input.touchY() : '-';
+		drawText('raw ' + raw + ' cal ' + cal, 8, 24, 0xFFFFFFFF, 1, 1, 1);
+		drawText('g2 ' + StringTools.hex(G2Input.held, 8) + ' press ' + StringTools.hex(G2Input.pressed, 8), 8, 40, 0xFFFFFFFF, 1, 1, 1);
+		drawText('g2 touch ' + (G2Input.touched ? G2Input.touchX + ',' + G2Input.touchY : '-'), 8, 56, 0xFFFFFFFF, 1, 1, 1);
 		bottom = prev;
 	}
 
@@ -396,8 +398,10 @@ class G2 {
 	}
 
 	public static function endFrame():Void {
+		// On Wii U both scan buffers are flipped together, so a single
+		// present per frame is enough - presenting twice alternates the
+		// TV and GamePad contents and flickers.
 		SDL.renderPresent(renderer);
-		if (drcRenderer != null) SDL.renderPresent(drcRenderer);
 		frameCount++;
 	}
 

@@ -30,10 +30,10 @@ class G2Input {
 
 		touched = Input.touchPressed();
 		if (touched) {
-			// VPAD reports touch normalized to 1280x720; map it to the
-			// logical screen space the game draws in.
-			touchX = Std.int(Input.touchX() * G2.width / 1280);
-			touchY = Std.int(Input.touchY() * G2.height / 720);
+			// Calibrated touch is in GamePad screen pixels (854x480); map it
+			// to the logical screen space the game draws in.
+			touchX = Std.int(Input.touchX() * G2.width / G2.DRC_WIDTH);
+			touchY = Std.int(Input.touchY() * G2.height / G2.DRC_HEIGHT);
 		}
 	}
 

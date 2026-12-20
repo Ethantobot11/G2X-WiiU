@@ -89,13 +89,14 @@ class G2Text extends G2Object {
 
 		final sx = scale == null ? 1 : scale.x;
 		final sy = scale == null ? 1 : scale.y;
-		final screenWidth = bottom ? G2.BOTTOM_WIDTH : G2.WIDTH;
 		final tw = textWidth(text);
 
+		// Align inside the text's own box: the box is what screenCenter and
+		// friends position. (Centering on the screen here double-offsets.)
 		var newX = x;
 		switch (alignment) {
-			case CENTER: newX += (screenWidth - tw) / 2;
-			case RIGHT: newX += screenWidth - tw;
+			case CENTER: newX += (width - tw) / 2;
+			case RIGHT: newX += width - tw;
 			default:
 		}
 

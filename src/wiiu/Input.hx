@@ -13,6 +13,7 @@ package wiiu;
 
 static VPADStatus g2x_vpad_status;
 static VPADReadError g2x_vpad_error;
+static VPADTouchData g2x_tp_calibrated;
 static KPADStatus g2x_kpad_status[4][16];
 static int32_t g2x_kpad_count[4];
 
@@ -28,6 +29,10 @@ static void g2x_input_update()
 	g2x_vpad_error = VPAD_READ_SUCCESS;
 	g2x_vpad_status = {};
 	VPADRead(VPAD_CHAN_0, &g2x_vpad_status, 1, &g2x_vpad_error);
+	// tpNormal is raw panel data (uncalibrated); this converts it to
+	// GamePad screen coordinates.
+	g2x_tp_calibrated = {};
+	VPADGetTPCalibratedPoint(VPAD_CHAN_0, &g2x_tp_calibrated, &g2x_vpad_status.tpNormal);
 	for (int ch = 0; ch < 4; ch++)
 		g2x_kpad_count[ch] = (int32_t)KPADRead((WPADChan)ch, g2x_kpad_status[ch], 16);
 }
@@ -54,9 +59,11 @@ static float    g2x_vpad_left_x()   { return g2x_vpad_status.leftStick.x; }
 static float    g2x_vpad_left_y()   { return g2x_vpad_status.leftStick.y; }
 static float    g2x_vpad_right_x()  { return g2x_vpad_status.rightStick.x; }
 static float    g2x_vpad_right_y()  { return g2x_vpad_status.rightStick.y; }
-static int      g2x_vpad_touched()  { return g2x_vpad_status.tpNormal.touched != 0; }
-static int      g2x_vpad_touch_x()  { return g2x_vpad_status.tpNormal.x; }
-static int      g2x_vpad_touch_y()  { return g2x_vpad_status.tpNormal.y; }
+static int      g2x_vpad_touched()  { return g2x_tp_calibrated.touched != 0; }
+static int      g2x_vpad_touch_x()  { return g2x_tp_calibrated.x; }
+static int      g2x_vpad_touch_y()  { return g2x_tp_calibrated.y; }
+static int      g2x_vpad_raw_x()    { return g2x_vpad_status.tpNormal.x; }
+static int      g2x_vpad_raw_y()    { return g2x_vpad_status.tpNormal.y; }
 static int      g2x_vpad_battery()  { return g2x_vpad_status.battery; }
 
 static uint32_t g2x_kpad_hold(int ch)    { KPADStatus *s = g2x_kpad_latest(ch); return s ? s->hold : 0; }
@@ -146,6 +153,8 @@ class Input {
 	public static function touchPressed():Bool return untyped __cpp__('g2x_vpad_touched()') != 0;
 	public static function touchX():Int return untyped __cpp__('g2x_vpad_touch_x()');
 	public static function touchY():Int return untyped __cpp__('g2x_vpad_touch_y()');
+	public static function rawTouchX():Int return untyped __cpp__('g2x_vpad_raw_x()');
+	public static function rawTouchY():Int return untyped __cpp__('g2x_vpad_raw_y()');
 	public static function gamepadBattery():Int return untyped __cpp__('g2x_vpad_battery()');
 
 	// ---- Wii Remote / Classic / Pro (channel 0-3) ----
