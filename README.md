@@ -19,12 +19,11 @@ It builds straight into a Wii U **.rpx** executable and a **.wuhb**
 - `G2State` / `G2SubState` / `G2Game` - citro-compatible state machine + loop
 - `G2Object`, `G2Sprite`, `G2Text`, `G2Group`, `G2Camera`
 - `G2Input` - GamePad buttons/sticks/touch, plus raw Wiimote/Classic/Pro access
-- `G2Color`, `G2Math`, `G2Signal`, `G2Timer`, `G2Tween`, `G2Random`, `G2Cache`, `G2Save`
-- **citro compatibility layer** (`src/citro`) - the citro API (states, sprites,
-  text, buttons, bars, tilemaps, animations, tweens, timers, sound) running on
-  the Wii U backend, so existing 3DS citro games can be recompiled for Wii U
-- **haxe3ds compatibility layer** (`src/haxe3ds`) - HID/HIDKey, GFX, RomFS and
-  Result shims used by citro code
+- `G2Color`, `G2Math`, `G2Signal`, `G2Timer`, `G2Tween` (+`G2Ease`), `G2Random`, `G2Cache`, `G2Save`
+- Game objects ported from citro: `G2UIButton`, `G2Bar`, `G2Tilemap`,
+  `G2Animate`, `G2Atlas`, `G2Emitter`, `G2Particle`, `G2ObjectDraw`, `G2Processor`
+- `G2Sound` / `G2SoundSystem` - WAV/OGG/MP3 audio through SDL2_mixer
+- `G2Ogmo3Loader` / `G2OgmoLoader` - Ogmo level loading
 - Native bindings in the `wiiu` package:
   - `wiiu.ProcUI` - foreground/background/exit handling
   - `wiiu.Input` - `VPAD` (GamePad) and `KPAD` (Wiimote/Classic/Pro)
@@ -62,8 +61,8 @@ import g2x.G2;
 import g2x.G2Game;
 import g2x.G2Input;
 import g2x.G2Button;
-import g2x.object.G2Sprite;
-import g2x.state.G2State;
+import g2x.G2Sprite;
+import g2x.G2State;
 
 class Main {
     static function main() {
@@ -138,11 +137,11 @@ in this repo - they pack the bundle with `wuhbtool --content=romfs`.
 |-------|------------------|---------|
 | `g2x.G2` | `citro.CitroG` | globals, drawing, camera, state switching |
 | `g2x.G2Game` | `citro.CitroGame` | main loop, ProcUI, startup/shutdown |
-| `g2x.state.G2State` | `citro.state.CitroState` | state with members |
-| `g2x.state.G2SubState` | `citro.state.CitroSubState` | overlay state |
-| `g2x.object.G2Object` | `citro.object.CitroObject` | base drawable |
-| `g2x.object.G2Sprite` | `citro.object.CitroSprite` | texture or colored rect |
-| `g2x.object.G2Text` | `citro.object.CitroText` | bitmap text |
+| `g2x.G2State` | `citro.state.CitroState` | state with members |
+| `g2x.G2SubState` | `citro.state.CitroSubState` | overlay state |
+| `g2x.G2Object` | `citro.object.CitroObject` | base drawable |
+| `g2x.G2Sprite` | `citro.object.CitroSprite` | texture or colored rect |
+| `g2x.G2Text` | `citro.object.CitroText` | bitmap text |
 | `g2x.G2Color` | `citro.backend.CitroColor` | ARGB color |
 | `g2x.G2Signal` | `citro.util.CitroSignal` | events |
 | `g2x.G2Timer` / `G2Tween` | `citro.backend.CitroTimer` / `CitroTween` | timing |
@@ -167,8 +166,6 @@ wiiu.Input.remoteStickX(0);
 
 ```
 src/g2x/      high level framework (citro equivalent)
-src/citro/    citro compatibility layer (drop-in for 3DS citro code)
-src/haxe3ds/  haxe3ds compatibility shims used by citro
 src/wiiu/     native Wii U bindings (wut)
 src/sdl/      SDL2 externs used by the renderer
 example/      a complete "hello world" project
@@ -178,11 +175,13 @@ Makefile.wut  classic wut makefile (static link workflow)
 
 ## Porting a citro game
 
-A 3DS citro project only needs:
+A 3DS citro project only needs a mechanical rename:
 
 1. Remove the bundled `source/citro` and `source/haxe3ds` folders.
 2. `haxelib dev g2x G2X-WiiU` and `haxelib dev hxcpp hxcpp-wiiu`.
-3. Build with `-D wiiu -D cafe -D HAXEWIIU -D sdl -D sdl_image -D sdl_mixer -D romfs`.
+3. Rename `citro.*` imports to `g2x.*` and `CitroText` -> `G2Text`,
+   `CitroButton` -> `G2UIButton`, `CitroG` -> `G2`, `CitroEase` -> `G2Ease`.
+4. Build with `-D wiiu -D cafe -D HAXEWIIU -D sdl -D sdl_image -D sdl_mixer`.
 
 See the DELTASHIT `wiiu` branch for a complete example.
 
