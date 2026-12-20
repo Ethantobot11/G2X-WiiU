@@ -33,11 +33,14 @@ class G2 {
 	public static inline var DRC_WIDTH:Int = 854;
 	public static inline var DRC_HEIGHT:Int = 480;
 
-	/** citro-compatible screen size aliases. */
-	public static inline var WIDTH:Int = TV_WIDTH;
-	public static inline var HEIGHT:Int = TV_HEIGHT;
-	public static inline var BOTTOM_WIDTH:Int = DRC_WIDTH;
-	public static inline var BOTTOM_HEIGHT:Int = DRC_HEIGHT;
+	/**
+	   citro-compatible screen size aliases. These follow the logical size
+	   passed to `init` (both screens share it), not the physical resolution.
+	**/
+	public static var WIDTH:Int = TV_WIDTH;
+	public static var HEIGHT:Int = TV_HEIGHT;
+	public static var BOTTOM_WIDTH:Int = DRC_WIDTH;
+	public static var BOTTOM_HEIGHT:Int = DRC_HEIGHT;
 
 	/** Logical screen size (TV). */
 	public static var width(default, null):Int = TV_WIDTH;
@@ -110,6 +113,11 @@ class G2 {
 
 		width = w == null ? TV_WIDTH : w;
 		height = h == null ? TV_HEIGHT : h;
+		// Both screens draw in the same logical space.
+		WIDTH = width;
+		HEIGHT = height;
+		BOTTOM_WIDTH = width;
+		BOTTOM_HEIGHT = height;
 
 		bootLog("G2.init: SDL_Init");
 		if (SDL.init(SDL.INIT_VIDEO | SDL.INIT_TIMER | SDL.INIT_EVENTS) != 0) {
