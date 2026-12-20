@@ -8,19 +8,17 @@
 #include <string.h>
 
 #include <whb/proc.h>
-#include <whb/gfx.h>
 #include <whb/log.h>
 #include <whb/log_console.h>
 
 int main(int argc, char **argv)
 {
+   // OSScreen-based console: no GX2/WHBGfx here (it hangs when mixed).
    WHBProcInit();
-   WHBGfxInit();
    WHBLogConsoleInit();
 
    WHBLogPrint("G2X wut console probe");
    WHBLogPrint("WHBProcInit  OK");
-   WHBLogPrint("WHBGfxInit   OK");
    WHBLogPrint("ConsoleInit  OK");
    WHBLogPrint("Press HOME to exit.");
    WHBLogConsoleDraw();
@@ -40,7 +38,6 @@ int main(int argc, char **argv)
    WHBLogConsoleDraw();
 
    WHBLogConsoleFree();
-   WHBGfxShutdown();
    WHBProcShutdown();
    return 0;
 }
