@@ -74,10 +74,12 @@ class G2Input {
 		if ((src & (G2Button.MINUS : Int)) != 0) mask |= G2Key.SELECT;
 		if (touched) mask |= G2Key.TOUCH;
 		if (!pressedOnly) {
-			if (leftStickX > 0.4) mask |= G2Key.CPAD_RIGHT;
-			if (leftStickX < -0.4) mask |= G2Key.CPAD_LEFT;
-			if (leftStickY > 0.4) mask |= G2Key.CPAD_UP;
-			if (leftStickY < -0.4) mask |= G2Key.CPAD_DOWN;
+			// The left stick also acts as the D-pad so games written for
+			// UP/DOWN/LEFT/RIGHT (like the 3DS circle pad) work unchanged.
+			if (leftStickX > 0.4) mask |= G2Key.CPAD_RIGHT | G2Key.RIGHT;
+			if (leftStickX < -0.4) mask |= G2Key.CPAD_LEFT | G2Key.LEFT;
+			if (leftStickY > 0.4) mask |= G2Key.CPAD_UP | G2Key.UP;
+			if (leftStickY < -0.4) mask |= G2Key.CPAD_DOWN | G2Key.DOWN;
 			if (rightStickX > 0.4) mask |= G2Key.CSTICK_RIGHT;
 			if (rightStickX < -0.4) mask |= G2Key.CSTICK_LEFT;
 			if (rightStickY > 0.4) mask |= G2Key.CSTICK_UP;

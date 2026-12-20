@@ -340,6 +340,9 @@ class G2 {
 		drawText('raw ' + raw + ' cal ' + cal, 8, 24, 0xFFFFFFFF, 1, 1, 1);
 		drawText('g2 ' + StringTools.hex(G2Input.held, 8) + ' press ' + StringTools.hex(G2Input.pressed, 8), 8, 40, 0xFFFFFFFF, 1, 1, 1);
 		drawText('g2 touch ' + (G2Input.touched ? G2Input.touchX + ',' + G2Input.touchY : '-'), 8, 56, 0xFFFFFFFF, 1, 1, 1);
+		// Crosshair: exactly where the mapped touch lands.
+		if (G2Input.touched)
+			drawRect(G2Input.touchX - 3, G2Input.touchY - 3, 6, 6, 0xFFFF00FF);
 		bottom = prev;
 	}
 
