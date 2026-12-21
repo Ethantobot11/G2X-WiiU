@@ -60,9 +60,10 @@ class G2Timer {
 				timer.osTime += timer.targetTime;
 
 				// Remove before the callback, so a timer it creates is not
-				// processed in this same frame.
+				// processed in this same frame. loopsLeft counts the runs
+				// that are still due (so loops = 1 fires exactly once).
 				if (timer.loopsLeft != -1) {
-					if (timer.loopsLeft < 1) {
+					if (timer.loopsLeft <= 1) {
 						timers.remove(timer);
 					} else {
 						timer.loopsLeft--;

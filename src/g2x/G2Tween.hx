@@ -335,8 +335,9 @@ class G2Tween {
 
 	/**
 	 * Alias for G2Timer.start - runs a callback after a delay.
+	 * One-shot by default: pass loops explicitly for a repeating timer.
 	 */
-	public static inline function timer(seconds:Float, onComplete:Void->Void, loops:Int = -1):Void {
+	public static inline function timer(seconds:Float, onComplete:Void->Void, loops:Int = 1):Void {
 		G2Timer.start(seconds, onComplete, loops);
 	}
 
