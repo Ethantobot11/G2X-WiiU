@@ -51,8 +51,10 @@ class G2Camera extends G2Object {
 
 	override function update():Bool {
 		if (target != null) {
-			x = target.x - (bottomCam ? G2.BOTTOM_WIDTH : G2.WIDTH) / 2 + (target.width / 2);
-			y = target.y - G2.HEIGHT / 2 + (target.height / 2);
+			final viewW = (bottomCam ? G2.BOTTOM_WIDTH : G2.WIDTH) / zoom;
+			final viewH = G2.HEIGHT / zoom;
+			x = target.x - viewW / 2 + (target.width / 2);
+			y = target.y - viewH / 2 + (target.height / 2);
 		}
 
 		super.update();
@@ -99,8 +101,10 @@ class G2Camera extends G2Object {
 	 */
 	public function follow(object:G2Object, persistent:Bool = false) {
 		if (object != null) {
-			x = object.x - (bottomCam ? G2.BOTTOM_WIDTH : G2.WIDTH) / 2 + (object.width / 2);
-			y = object.y - G2.HEIGHT / 2 + (object.height / 2);
+			final viewW = (bottomCam ? G2.BOTTOM_WIDTH : G2.WIDTH) / zoom;
+			final viewH = G2.HEIGHT / zoom;
+			x = object.x - viewW / 2 + (object.width / 2);
+			y = object.y - viewH / 2 + (object.height / 2);
 		}
 		if (persistent) {
 			target = object;

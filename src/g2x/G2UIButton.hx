@@ -24,6 +24,10 @@ class G2UIButton extends G2Sprite
 		label = new G2Text(X, Y, LabelText);
 		label.alignment = LEFT;
 		//label.loadFont("romfs:/assets/fonts/8bitoperator_jve.bcfnt");
+		final textScale = Math.max(1, Std.int(Height / 30));
+		label.scale.x = textScale;
+		label.scale.y = textScale;
+		label.updateDimensions();
 		label.bottom = this.bottom;
 		onClicked = OnClick;
 	}
