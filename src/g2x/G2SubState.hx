@@ -16,10 +16,10 @@ class G2SubState extends G2State {
 	public function new(color:G2Color = 0x0) {
 		super();
 
-		final y:Int = 2;
-		for (i in 0...y) {
+		// Cover both logical screens (TV and GamePad share the same logical size).
+		for (i in 0...2) {
 			var col:G2Sprite = new G2Sprite();
-			col.makeGraphic(400, 240, color);
+			col.makeGraphic(G2.WIDTH, G2.HEIGHT, color);
 			col.bottom = i == 1;
 			add(col);
 		}
