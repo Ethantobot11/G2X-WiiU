@@ -50,17 +50,19 @@ class G2Camera extends G2Object {
 	}
 
 	override function update():Bool {
-		if (target != null) {
-			final viewW = (bottomCam ? G2.BOTTOM_WIDTH : G2.WIDTH) / zoom;
-			final viewH = G2.HEIGHT / zoom;
-			x = target.x - viewW / 2 + (target.width / 2);
-			y = target.y - viewH / 2 + (target.height / 2);
+		if (!G2.mirrorPass) {
+			if (target != null) {
+				final viewW = (bottomCam ? G2.BOTTOM_WIDTH : G2.WIDTH) / zoom;
+				final viewH = G2.HEIGHT / zoom;
+				x = target.x - viewW / 2 + (target.width / 2);
+				y = target.y - viewH / 2 + (target.height / 2);
+			}
+
+			super.update();
+
+			curX = G2Math.lerp(curX, x, lerp);
+			curY = G2Math.lerp(curY, y, lerp);
 		}
-
-		super.update();
-
-		curX = G2Math.lerp(curX, x, lerp);
-		curY = G2Math.lerp(curY, y, lerp);
 		bottom = bottomCam;
 
 		final oldX = G2.cameraX;

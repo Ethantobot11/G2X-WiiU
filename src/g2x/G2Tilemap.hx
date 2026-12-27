@@ -104,10 +104,13 @@ class G2Tilemap extends G2Object {
         brush.scale.x = this.scale.x;
         brush.scale.y = this.scale.y;
         brush.color = this.color;
-        var camX = camera != null ? camera.x : 0;
-        var camY = camera != null ? camera.y : 0;
-        var screenWidth = this.bottom ? G2.BOTTOM_WIDTH : G2.WIDTH;
-        var screenHeight = G2.HEIGHT;
+        // Use active camera globals (set by G2Camera during its draw pass) so
+        // culling matches the actual view, including zoom.
+        var camX = G2.cameraX;
+        var camY = G2.cameraY;
+        var zoom = G2.cameraZoom > 0 ? G2.cameraZoom : 1;
+        var screenWidth = (this.bottom ? G2.BOTTOM_WIDTH : G2.WIDTH) / zoom;
+        var screenHeight = G2.HEIGHT / zoom;
         var startTileX = Std.int(Math.max(0, Math.floor(camX / tileSize))) - 1;
         var endTileX = Std.int(Math.min(widthInTiles, Math.ceil((camX + screenWidth) / tileSize))) + 1;
         var startTileY = Std.int(Math.max(0, Math.floor(camY / tileSize))) - 1;
