@@ -72,6 +72,14 @@ class G2 {
 	public static inline function hasDrc():Bool
 		return drcRenderer != null;
 
+/** Whether to mirror the TV frame onto the GamePad. Set false to disable GamePad rendering entirely. */
+	public static var drcEnabled:Bool = true;
+
+/** Render the GamePad only every N+1 frames (0 = every frame, 1 = every 2nd, 2 = every 3rd, ...). Helps when the GamePad vsync bottlenecks the TV frame rate. */
+	public static var drcSkipFrames:Int = 0;
+
+static var drcFrameCounter:Int = 0;
+
 	/** Effective draw target as a bool (true = GamePad). */
 	public static inline function onBottom():Bool
 		return forceBottom >= 0 ? forceBottom == 1 : (bottom && drcRenderer != null);
@@ -167,7 +175,11 @@ class G2 {
 		drcWindow = SDL.createWindow("GamePad", SDL.WINDOWPOS_CENTERED, SDL.WINDOWPOS_CENTERED,
 			DRC_WIDTH, DRC_HEIGHT, SDL.WINDOW_WIIU_GAMEPAD_ONLY);
 		if (drcWindow != null) {
-			drcRenderer = SDL.createRenderer(drcWindow, -1, SDL.RENDERER_ACCELERATED | SDL.RENDERER_PRESENTVSYNC);
+			drcRenderer = SDL.createRenderer(drcWindow, -1, SDL.RENDERER_ACCELERATED);
+// GamePad renderer intentionally NOT vsynced: on real Wii U hardware the
+// TV and GamePad can have slightly different refresh timings, and waiting
+// for both vsyncs cuts the TV frame rate roughly in half. The TV renderer
+// keeps PRESENTVSYNC so the main display stays smooth.
 			if (drcRenderer == null)
 				drcRenderer = SDL.createRenderer(drcWindow, -1, 0);
 			if (drcRenderer != null) {
@@ -432,12 +444,15 @@ class G2 {
 	}
 
 	public static function endFrame():Void {
-		// Both scan buffers are flipped by every present, so presenting the
-		// TV and the GamePad each frame alternates their contents. The frame
-		// is mirrored onto both screens (see G2Game), so both buffers hold
-		// the same image and the double present is invisible.
 		SDL.renderPresent(renderer);
-		if (drcRenderer != null) SDL.renderPresent(drcRenderer);
+
+		// GamePad mirror: only present to the DRC if enabled and not skipped.
+		if (drcEnabled && drcRenderer != null) {
+			drcFrameCounter++;
+			if (drcSkipFrames == 0 || drcFrameCounter % (drcSkipFrames + 1) == 0) {
+				SDL.renderPresent(drcRenderer);
+			}
+		}
 		frameCount++;
 	}
 

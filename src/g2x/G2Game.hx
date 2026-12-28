@@ -111,14 +111,17 @@ class G2Game {
 				draw();
 				// Second pass: the same frame on the GamePad. Time is frozen
 				// and input effects are suppressed so nothing updates twice.
-				if (G2.hasDrc()) {
-					final dt = G2.deltaTime;
-					G2.deltaTime = 0;
-					G2.mirrorPass = true;
-					G2.forceBottom = 1;
-					draw();
-					G2.mirrorPass = false;
-					G2.deltaTime = dt;
+				if (G2.hasDrc() && G2.drcEnabled) {
+					G2.drcFrameCounter++;
+					if (G2.drcSkipFrames == 0 || G2.drcFrameCounter % (G2.drcSkipFrames + 1) == 0) {
+						final dt = G2.deltaTime;
+						G2.deltaTime = 0;
+						G2.mirrorPass = true;
+						G2.forceBottom = 1;
+						draw();
+						G2.mirrorPass = false;
+						G2.deltaTime = dt;
+					}
 				}
 				G2.forceBottom = -1;
 			}
