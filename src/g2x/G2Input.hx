@@ -34,14 +34,13 @@ class G2Input {
 		touchDown = nowTouched && !touched;
 		touched = nowTouched;
 		if (touched) {
-			// Calibrated touch is in GamePad screen pixels (854x480); map it
-			// to the logical screen space the game draws in. Account for
-			// SDL_RenderSetLogicalSize letterboxing when aspects don't match.
-			final scale = Math.min(G2.DRC_WIDTH / G2.width, G2.DRC_HEIGHT / G2.height);
-			final offsetX = (G2.DRC_WIDTH - G2.width * scale) / 2;
-			final offsetY = (G2.DRC_HEIGHT - G2.height * scale) / 2;
-			touchX = Std.int((Input.touchX() - offsetX) / scale);
-			touchY = Std.int((Input.touchY() - offsetY) / scale);
+			// VPADGetTPCalibratedPoint() returns 1280x720 coordinates (not
+			// 854x480 GamePad pixels); map that to the logical screen space
+			// the game draws in. Multiplying by 1.5 (as if it were 854x480)
+			// made touches drift further off the farther they were from the
+			// centre.
+			touchX = Std.int(Input.touchX() * (G2.width / 1280.0));
+			touchY = Std.int(Input.touchY() * (G2.height / 720.0));
 		}
 	}
 
