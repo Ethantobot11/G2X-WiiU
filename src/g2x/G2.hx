@@ -78,7 +78,7 @@ class G2 {
 /** Render the GamePad only every N+1 frames (0 = every frame, 1 = every 2nd, 2 = every 3rd, ...). Helps when the GamePad vsync bottlenecks the TV frame rate. */
 	public static var drcSkipFrames:Int = 0;
 
-static var drcFrameCounter:Int = 0;
+public static var drcFrameCounter:Int = 0;
 
 	/** Effective draw target as a bool (true = GamePad). */
 	public static inline function onBottom():Bool
