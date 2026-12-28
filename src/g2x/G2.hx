@@ -198,6 +198,19 @@ class G2 {
 		return true;
 	}
 
+
+	/** Changes the logical coordinate size used by the game/input (keeps the physical window). */
+	public static function setLogicalSize(w:Int, h:Int):Void {
+		width = w;
+		height = h;
+		WIDTH = w;
+		HEIGHT = h;
+		BOTTOM_WIDTH = w;
+		BOTTOM_HEIGHT = h;
+		if (renderer != null) SDL.renderSetLogicalSize(renderer, w, h);
+		if (drcRenderer != null) SDL.renderSetLogicalSize(drcRenderer, w, h);
+	}
+
 	static function lastError():String
 		return untyped __cpp__('::String(SDL_GetError())');
 
